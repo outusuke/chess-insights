@@ -30,13 +30,7 @@
       <button type="button" data-tab="insights" aria-pressed="true">Insights</button>
       <button type="button" data-tab="tutor" aria-pressed="false">Tutor</button>
     </nav>
-    <div id="tiles"></div>
     <div id="filters">
-      <nav id="presets" aria-label="Common questions"></nav>
-      <div class="question">
-        <label>Show <select id="metric"></select></label>
-        <label>by <select id="dimension"></select></label>
-      </div>
       <div class="chips">
         <select id="site" aria-label="Site"><option value="">Both sites</option><option>Lichess</option><option>Chess.com</option></select>
         <select id="speed" aria-label="Speed"></select>
@@ -45,7 +39,14 @@
         <label><input id="rated" type="checkbox"> Rated only</label>
       </div>
     </div>
+    <div id="tiles"></div>
     <section id="insights" class="card">
+      <nav id="presets" aria-label="Common questions"></nav>
+      <div class="question">
+        <label>Show <select id="metric"></select></label>
+        <label>by <select id="dimension"></select></label>
+      </div>
+      <p id="headline" role="status"></p>
       <div id="legend"></div>
       <div id="chart"></div>
       <p id="note" class="muted"></p>

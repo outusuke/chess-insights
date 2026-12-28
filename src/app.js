@@ -29,15 +29,30 @@ function tutorTable(rows) {
     const row = body.insertRow();
     const name = node('th', '', r.name);
     if (r.hint) name.append(node('small', 'muted', r.hint));
-    row.append(name, node('td', '', percent(r.mine)), node('td', '', percent(r.theirs)), node('td', `verdict ${r.verdict}`, r.verdict));
+    row.append(name, node('td', '', percent(r.mine)), node('td', '', percent(r.theirs)), node('td', `verdict ${r.verdict}`, ['better', 'worse'].includes(r.verdict) ? `${r.verdict} by ${gap(r).toFixed(1)}` : r.verdict));
   }
   return table;
+}
+
+const gap = r => Math.abs(r.mine - r.theirs);
+
+// the three widest gaps against opponents, across time controls
+function focus(sections) {
+  const worst = sections.flatMap(s => s.rows.filter(r => r.verdict === 'worse').map(r => ({ ...r, speed: s.speed })))
+    .sort((a, b) => gap(b) - gap(a)).slice(0, 3);
+  if (!worst.length) return [];
+  const card = node('section', 'card focus');
+  const list = node('ol', '');
+  list.append(...worst.map(r => node('li', '', `${r.name} in ${r.speed}: you ${r.mine.toFixed(1)}%, opponents ${r.theirs.toFixed(1)}%`)));
+  card.append(node('h2', '', 'Work on this first'), list);
+  return [card];
 }
 
 function renderTutor(shown) {
   const intro = node('p', 'muted', 'You compared with your opponents in the same games. Position metrics need analysed games.');
   if (shown.some(g => g.oppClocks === undefined)) intro.textContent += ' Press Import once to add your opponents\' clock times.';
-  $('tutor').replaceChildren(intro, ...report(shown).map(section => {
+  const sections = report(shown);
+  $('tutor').replaceChildren(intro, ...focus(sections), ...sections.map(section => {
     const card = node('section', 'card');
     card.append(node('h2', '', section.speed), node('p', 'muted', `${section.games} games, ${section.analysed} analysed`), tutorTable(section.rows));
     for (const group of section.groups) {
@@ -52,6 +67,18 @@ function renderTutor(shown) {
 
 const overall = (list, metric) => aggregate(list, () => 'All', metric)[0];
 const format = (v, metric) => v.toFixed(metric === 'Time variance' ? 2 : 1);
+
+// the takeaway in words, ignoring small samples
+function headline(rows, metric) {
+  const solid = rows.filter(r => r.games >= 5);
+  const winRate = metric === 'Result';
+  if (solid.length < 2 || STACKED[metric] && !winRate) return '';
+  const score = r => winRate ? (r.total ? 100 * (r.parts.win || 0) / r.total : null) : r.value;
+  const ranked = solid.filter(r => score(r) != null).sort((a, b) => score(b) - score(a));
+  if (ranked.length < 2 || score(ranked[0]) === score(ranked.at(-1))) return '';
+  const say = r => `${r.key} (${winRate ? `${Math.round(score(r))}%` : format(r.value, metric)})`;
+  return `${winRate ? 'Best win rate' : 'Highest'}: ${say(ranked[0])}. ${winRate ? 'Worst' : 'Lowest'}: ${say(ranked.at(-1))}.`;
+}
 
 function renderTiles(shown) {
   const results = overall(shown, 'Result');
@@ -96,7 +123,7 @@ function render() {
   $('summary').textContent = games.length ? `${shown.length} of ${games.length} games` : '';
   const tutor = tab === 'tutor';
   $('tutor').hidden = !tutor;
-  for (const el of [$('tiles'), $('presets'), $('insights'), document.querySelector('.question')]) el.hidden = tutor;
+  for (const el of [$('tiles'), $('insights')]) el.hidden = tutor;
   if (tutor) return renderTutor(shown);
   const metric = $('metric').value;
   const rows = aggregate(shown, $('dimension').value, metric);
@@ -109,6 +136,7 @@ function render() {
   const long = rows.length > LIMIT && ['Opening', 'Opening variation', 'Game ending'].includes($('dimension').value);
   const visible = long && !showAll ? rows.slice(0, LIMIT) : rows;
   renderTiles(shown);
+  $('headline').textContent = headline(rows, metric);
   $('more').hidden = !long;
   $('more').textContent = showAll ? 'Show fewer' : `Show all ${rows.length}`;
   $('note').textContent = [
@@ -313,8 +341,30 @@ $('clear').onclick = async () => {
   await refresh();
 };
 
-fill($('metric'), Object.keys(METRICS));
-fill($('dimension'), Object.keys(DIMENSIONS));
+function fillGroups(el, names, groups) {
+  const listed = Object.values(groups).flat();
+  const all = { ...groups, Other: names.filter(n => !listed.includes(n)) };
+  el.replaceChildren(...Object.entries(all).filter(([, list]) => list.length).map(([label, list]) => {
+    const group = document.createElement('optgroup');
+    group.label = label;
+    group.append(...list.map(name => new Option(name)));
+    return group;
+  }));
+}
+
+fillGroups($('metric'), Object.keys(METRICS), {
+  Results: ['Result', 'Termination', 'Performance', 'Rating change', 'Opponent rating'],
+  Quality: ['Accuracy', 'Centipawn loss', 'CPL buckets', 'Blunders per game', 'Tactical awareness %', 'Luck %'],
+  Time: ['Seconds per move', 'Clock left %', 'Time variance'],
+  Moves: ['Moves per game', 'Number of moves', 'Piece moved', 'Material imbalance'],
+});
+fillGroups($('dimension'), Object.keys(DIMENSIONS), {
+  Game: ['Time control', 'Color', 'Result', 'Game ending', 'Game length', 'Rated', 'Variant', 'Site', 'Game source', 'Opponent strength'],
+  Opening: ['Opening', 'Opening variation', 'My castling', 'Opponent castling', 'Queen trade'],
+  Date: ['Weekday', 'Hour', 'Month'],
+  Move: ['Game phase', 'Piece moved', 'Material imbalance', 'Evaluation', 'Win chance range', 'CPL range', 'Accuracy range'],
+  Time: ['Move time', 'Time pressure', 'Time variance'],
+});
 $('presets').append(...PRESETS.map(([name, metric, dimension], i) => {
   const button = node('button', '', name);
   button.type = 'button';

@@ -76,3 +76,12 @@ a.game:hover { background: var(--field); }
 .verdict.better { color: #8ccf3f; }
 .verdict.worse { color: #ff7b7b; }
 #tutor details { margin-top: 10px; }
+#filters { margin: 0 0 12px; }
+#insights { margin-top: 12px; }
+#insights .question { font-size: 16px; margin: 0; }
+#headline { font-size: 17px; font-weight: 600; margin: 14px 0; padding-top: 14px; border-top: 1px solid var(--border); }
+#headline:empty { margin: 14px 0 0; padding: 0; border: 0; }
+#tutor .focus { border-color: var(--accent); }
+.focus ol { margin: 8px 0 0; padding-left: 20px; }
+.focus li { padding: 3px 0; }
+#tutor .focus h2 { text-transform: none; }
