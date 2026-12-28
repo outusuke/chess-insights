@@ -303,15 +303,28 @@ $('analyse').onclick = async () => {
       for (const key of unsaved) await store.save(key, lists.get(key));
       unsaved.clear();
     };
-    for (const [done, { key, i, g }] of todo.entries()) {
-      if (stop) break;
-      $('status').textContent = `Analysing ${done + 1} of ${todo.length}`;
-      const fens = positions(g.sans).map(m => m.after);
-      const evals = await window.__TAURI__.core.invoke('evaluate', { fens, nodes: 200000 });
-      lists.get(key)[i] = derive({ ...g, evals });
-      unsaved.add(key);
-      if (done % 10 === 9) await flush();
-    }
+    let next = 0, done = 0, saving = Promise.resolve();
+    const started = Date.now();
+    const progress = () => {
+      const left = done ? Math.ceil((Date.now() - started) / done * (todo.length - done) / 60000) : 0;
+      $('status').textContent = `Analysed ${done} of ${todo.length}${left ? `, about ${left} min left` : ''}`;
+    };
+    const worker = async () => {
+      while (!stop && next < todo.length) {
+        const { key, i, g } = todo[next++];
+        const fens = positions(g.sans).map(m => m.after);
+        const evals = await window.__TAURI__.core.invoke('evaluate', { fens, nodes: 50000 });
+        lists.get(key)[i] = derive({ ...g, evals });
+        unsaved.add(key);
+        if (++done % 10 === 0) saving = saving.then(flush);
+        progress();
+      }
+    };
+    progress();
+    // one engine per physical core, assuming two threads each
+    const workers = Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 2) / 2)));
+    await Promise.all(Array.from({ length: workers }, worker));
+    await saving;
     await flush();
     $('status').textContent = stop ? 'Analysis paused' : 'Analysis finished';
   } catch (e) {
