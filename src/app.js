@@ -4,6 +4,8 @@ import { DIMENSIONS, METRICS, STACKED, aggregate } from './stats.js';
 import { derive, positions } from './moves.js';
 
 const $ = id => document.getElementById(id);
+const COLORS = { win: '#629924', draw: '#8a8f99', loss: '#cc3333' };
+const SAVED = ['lichess', 'chesscom', 'metric', 'dimension'];
 let games = [];
 
 const fill = (el, values, all) => {
@@ -29,35 +31,49 @@ function render() {
   const metric = $('metric').value;
   const rows = aggregate(shown, $('dimension').value, metric);
   const max = Math.max(...rows.map(r => Math.abs(r.value || 0)), 1);
-  $('summary').textContent = `${shown.length} of ${games.length} games`;
+  const stack = STACKED[metric];
+  const keys = stack ? [...new Set(rows.flatMap(r => Object.keys(r.parts)))].sort(stack.order) : [];
+  const color = k => COLORS[k] || `hsl(${keys.indexOf(k) * 360 / keys.length} 45% 45%)`;
+  $('summary').textContent = games.length ? `${shown.length} of ${games.length} games` : '';
+  $('legend').replaceChildren(...keys.map(k => {
+    const item = node('span', '', k);
+    const dot = node('i', '');
+    dot.style.background = color(k);
+    item.prepend(dot);
+    return item;
+  }));
   $('chart').replaceChildren(...rows.map(r => {
     const bar = node('div', 'bar');
-    let label;
-    if (!STACKED[metric]) {
+    const figure = node('span', 'figure');
+    if (!stack) {
       const fillBar = node('i', 'value');
       fillBar.style.width = `${100 * Math.abs(r.value || 0) / max}%`;
       bar.append(fillBar);
-      label = r.value == null ? 'no data' : `${r.value.toFixed(metric === 'Time variance' ? 2 : 1)} (${r.games} games)`;
+      figure.textContent = r.value == null ? 'no data' : r.value.toFixed(metric === 'Time variance' ? 2 : 1);
     } else {
-      const parts = Object.entries(r.parts).sort((x, y) => STACKED[metric].order(x[0], y[0]));
-      parts.forEach(([k, n], i) => {
-        const part = node('i', k);
-        part.style.width = `${100 * n / r.total}%`;
-        if (!['win', 'draw', 'loss'].includes(k)) part.style.background = `hsl(${i * 67} 45% 50%)`;
-        part.title = `${k}: ${n}`;
+      for (const k of keys.filter(k => r.parts[k])) {
+        const share = 100 * r.parts[k] / r.total;
+        const part = node('i', '', share >= 8 ? `${Math.round(share)}%` : '');
+        part.style.width = `${share}%`;
+        part.style.background = color(k);
+        part.title = `${k}: ${r.parts[k]} (${share.toFixed(1)}%)`;
         bar.append(part);
-      });
-      label = `${parts.map(([k, n]) => `${k} ${Math.round(100 * n / r.total)}%`).join(', ') || 'no data'} (${r.games})`;
+      }
+      if (!r.total) figure.textContent = 'no data';
     }
+    figure.append(node('small', '', `${r.games} ${r.games === 1 ? 'game' : 'games'}`));
     const row = node('div', 'row');
-    row.append(node('span', '', r.key), bar, node('span', 'muted', label));
+    row.append(node('span', 'label', r.key), bar, figure);
     return row;
   }));
+  if (!rows.length) $('chart').append(node('p', 'muted', 'No data for these filters. Some metrics need analysed games.'));
 }
 
 async function refresh() {
   games = (await store.loadAll()).flat();
   fill($('speed'), [...new Set(games.map(g => g.speed))], 'All speeds');
+  $('report').hidden = !games.length;
+  $('empty').hidden = !!games.length;
   render();
 }
 
@@ -104,6 +120,7 @@ let stop = false;
 $('stop').onclick = () => { stop = true; };
 $('analyse').onclick = async () => {
   stop = false;
+  $('stop').hidden = false;
   $('analyse').disabled = $('go').disabled = $('clear').disabled = true;
   try {
     for (const key of await store.keys()) {
@@ -124,10 +141,25 @@ $('analyse').onclick = async () => {
     $('status').textContent = String(e);
   }
   await refresh();
+  $('stop').hidden = true;
   $('analyse').disabled = $('go').disabled = $('clear').disabled = false;
 };
 
+let armed = 0;
+const disarm = () => {
+  clearTimeout(armed);
+  armed = 0;
+  $('clear').textContent = 'Clear games';
+};
+
 $('clear').onclick = async () => {
+  // two clicks, as confirm() is unreliable in webviews
+  if (!armed) {
+    armed = setTimeout(disarm, 4000);
+    $('clear').textContent = 'Click again to delete';
+    return;
+  }
+  disarm();
   await store.clear();
   await refresh();
 };
@@ -135,4 +167,11 @@ $('clear').onclick = async () => {
 fill($('metric'), Object.keys(METRICS));
 fill($('dimension'), Object.keys(DIMENSIONS));
 $('filters').onchange = render;
-refresh().catch(e => { $('status').textContent = e.message; });
+// Stockfish is only available in the desktop app
+$('analyse').hidden = !window.__TAURI__;
+for (const id of SAVED) {
+  const value = localStorage.getItem(id);
+  if (value) $(id).value = value;
+  $(id).addEventListener('change', () => localStorage.setItem(id, $(id).value));
+}
+refresh().then(() => { $('games').open = !games.length; }).catch(e => { $('status').textContent = e.message; });
