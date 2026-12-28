@@ -37,17 +37,17 @@ function render() {
       const fillBar = node('i', 'value');
       fillBar.style.width = `${100 * Math.abs(r.value || 0) / max}%`;
       bar.append(fillBar);
-      label = r.value == null ? 'no data' : `${r.value.toFixed(1)} (${r.games} games)`;
+      label = r.value == null ? 'no data' : `${r.value.toFixed(metric === 'Time variance' ? 2 : 1)} (${r.games} games)`;
     } else {
       const parts = Object.entries(r.parts).sort((x, y) => STACKED[metric].order(x[0], y[0]));
       parts.forEach(([k, n], i) => {
         const part = node('i', k);
-        part.style.width = `${100 * n / r.games}%`;
+        part.style.width = `${100 * n / r.total}%`;
         if (!['win', 'draw', 'loss'].includes(k)) part.style.background = `hsl(${i * 67} 45% 50%)`;
         part.title = `${k}: ${n}`;
         bar.append(part);
       });
-      label = `${parts.map(([k, n]) => `${k} ${Math.round(100 * n / r.games)}%`).join(', ')} (${r.games})`;
+      label = `${parts.map(([k, n]) => `${k} ${Math.round(100 * n / r.total)}%`).join(', ') || 'no data'} (${r.games})`;
     }
     const row = node('div', 'row');
     row.append(node('span', '', r.key), bar, node('span', 'muted', label));
@@ -64,11 +64,13 @@ async function refresh() {
 async function importFrom(source, user) {
   const key = `${source}:${user.toLowerCase()}`;
   const known = new Map(((await store.load(key)) || []).map(g => [g.id, g]));
-  if ([...known.values()].some(g => g.sans == null)) known.clear();
-  const since = [...known.values()].reduce((m, g) => Math.max(m, g.date), 0);
+  // games saved by an older version trigger one full re-import
+  const stale = [...known.values()].some(g => g.variant == null);
+  const since = stale ? 0 : [...known.values()].reduce((m, g) => Math.max(m, g.date), 0);
   let count = 0;
   try {
     await sources[source](user, since, g => {
+      g.evals ??= known.get(g.id)?.evals ?? null;
       try { known.set(g.id, derive(g)); } catch { return; }
       if (++count % 100 === 0) $('status').textContent = `${source}: ${count} games`;
     });
@@ -104,7 +106,7 @@ $('analyse').onclick = async () => {
   try {
     for (const key of await store.keys()) {
       const list = await store.load(key);
-      const todo = list.map((g, i) => i).filter(i => !list[i].evals && list[i].sans).reverse();
+      const todo = list.map((g, i) => i).filter(i => !list[i].evals && list[i].sans && (list[i].variant ?? 'Standard') === 'Standard').reverse();
       for (const [done, i] of todo.entries()) {
         if (stop) break;
         $('status').textContent = `${key}: analysing ${done + 1} of ${todo.length}`;

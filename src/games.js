@@ -1,3 +1,15 @@
+const VARIANTS = {
+  standard: 'Standard', chess960: 'Chess960', crazyhouse: 'Crazyhouse', antichess: 'Antichess', atomic: 'Atomic',
+  horde: 'Horde', kingOfTheHill: 'King of the Hill', racingKings: 'Racing Kings', threeCheck: 'Three-check',
+};
+const RULES = {
+  chess: 'Standard', chess960: 'Chess960', bughouse: 'Bughouse', crazyhouse: 'Crazyhouse',
+  kingofthehill: 'King of the Hill', threecheck: 'Three-check', oddschess: 'Odds chess',
+};
+const capital = s => s ? s[0].toUpperCase() + s.slice(1) : null;
+
+export const variation = (name = '') => name.replace(/['’:,]/g, '').trim() || 'Unknown';
+
 const DRAWS = ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'];
 
 export function family(name = '') {
@@ -12,6 +24,7 @@ export function timing(all, side, inc, initial) {
 }
 
 export function fromLichess(g, user) {
+  if (g.variant === 'fromPosition') return null;
   const side = g.players.white.user?.name.toLowerCase() === user.toLowerCase() ? 0 : 1;
   const me = g.players[side ? 'black' : 'white'];
   const opp = g.players[side ? 'white' : 'black'];
@@ -20,7 +33,8 @@ export function fromLichess(g, user) {
     id: 'li:' + g.id, site: 'Lichess', date: g.createdAt, speed: g.speed, rated: g.rated,
     color: side ? 'black' : 'white',
     result: !g.winner ? 'draw' : (g.winner === 'black') === !!side ? 'win' : 'loss',
-    end: g.status, opening: family(g.opening?.name),
+    end: g.status, opening: family(g.opening?.name), variation: variation(g.opening?.name),
+    variant: VARIANTS[g.variant || 'standard'] ?? capital(g.variant), source: capital(g.source),
     rating: me.rating ?? null, oppRating: opp.rating ?? null,
     accuracy: me.analysis?.accuracy ?? null, acpl: me.analysis?.acpl ?? null, blunders: me.analysis?.blunder ?? null,
     ratingDiff: me.ratingDiff ?? null,
@@ -32,7 +46,7 @@ export function fromLichess(g, user) {
 }
 
 export function fromChesscom(g, user) {
-  if (g.rules !== 'chess' || g.initial_setup && !g.initial_setup.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w')) return null;
+  if (!RULES[g.rules] || g.rules === 'chess' && g.initial_setup && !g.initial_setup.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w')) return null;
   const side = g.white.username.toLowerCase() === user.toLowerCase() ? 0 : 1;
   const me = side ? g.black : g.white;
   const opp = side ? g.white : g.black;
@@ -46,6 +60,8 @@ export function fromChesscom(g, user) {
     color: side ? 'black' : 'white', result,
     end: result === 'win' ? opp.result : me.result,
     opening: family(slug.replace(/-/g, ' ')),
+    variation: variation(slug.replace(/-/g, ' ').replace(/[ .]*\b\d+\..*$/, '')),
+    variant: RULES[g.rules], source: g.tournament ? 'Tournament' : g.match ? 'Team match' : 'Other',
     rating: me.rating, oppRating: opp.rating,
     accuracy: g.accuracies?.[side ? 'black' : 'white'] ?? null, acpl: null, blunders: null,
     ratingDiff: null,

@@ -10,7 +10,7 @@ async function get(url, headers) {
 
 export async function lichess(user, since, onGame) {
   const q = new URLSearchParams({
-    perfType: 'ultraBullet,bullet,blitz,rapid,classical,correspondence',
+    perfType: 'ultraBullet,bullet,blitz,rapid,classical,correspondence,chess960,crazyhouse,antichess,atomic,horde,kingOfTheHill,racingKings,threeCheck',
     clocks: true, opening: true, accuracy: true, moves: true, evals: true,
   });
   if (since) q.set('since', since);
@@ -21,7 +21,10 @@ export async function lichess(user, since, onGame) {
     const { value, done } = await reader.read();
     const lines = (rest + (value || '')).split('\n');
     rest = done ? '' : lines.pop();
-    for (const line of lines) if (line.trim()) onGame(fromLichess(JSON.parse(line), user));
+    for (const line of lines) {
+      const game = line.trim() && fromLichess(JSON.parse(line), user);
+      if (game) onGame(game);
+    }
     if (done) return;
   }
 }

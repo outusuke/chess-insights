@@ -1,3 +1,5 @@
+import { CPL_LABELS } from './moves.js';
+
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const pad = n => String(n).padStart(2, '0');
 
@@ -5,6 +7,10 @@ export const DIMENSIONS = {
   'Time control': g => g.speed,
   Color: g => g.color,
   Opening: g => g.opening,
+  'Opening variation': g => g.variation,
+  Result: g => g.result,
+  Variant: g => g.variant,
+  'Game source': g => g.source,
   Site: g => g.site,
   'Opponent strength': g => {
     if (g.rating == null || g.oppRating == null) return null;
@@ -24,7 +30,8 @@ export const DIMENSIONS = {
 
 const MOVE_DIMENSIONS = {
   'Piece moved': 'piece', 'Game phase': 'phase', 'Material imbalance': 'material',
-  'Move time': 'movetime', 'Time pressure': 'pressure', Evaluation: 'evalRange',
+  'CPL range': 'cplRange', 'Accuracy range': 'accuracyRange', 'Win chance range': 'winRange',
+  'Time variance': 'varianceRange', 'Move time': 'movetime', 'Time pressure': 'pressure', Evaluation: 'evalRange',
 };
 for (const [name, key] of Object.entries(MOVE_DIMENSIONS)) DIMENSIONS[name] = (g, m) => m[key];
 
@@ -33,12 +40,18 @@ const OUTCOMES = ['win', 'draw', 'loss'];
 export const STACKED = {
   Result: { value: g => g.result, order: (a, b) => OUTCOMES.indexOf(a) - OUTCOMES.indexOf(b) },
   Termination: { value: g => g.end, order: byName },
+  'CPL buckets': { value: (g, m) => m.cplRange, order: (a, b) => CPL_LABELS.indexOf(a) - CPL_LABELS.indexOf(b), perMove: true },
+  'Piece moved': { value: (g, m) => m.piece, order: byName, perMove: true },
 };
 
 // [field, always per move, field to use under a move dimension]
 export const METRICS = {
   Result: null,
   Termination: null,
+  'CPL buckets': null,
+  'Piece moved': null,
+  'Material imbalance': ['imbalance', true],
+  'Time variance': ['variance', true],
   Accuracy: ['accuracy', false, 'accuracy'],
   'Centipawn loss': ['acpl', false, 'cpl'],
   'Blunders per game': ['blunders'],
@@ -53,8 +66,14 @@ export const METRICS = {
   'Rating change': ['ratingDiff'],
 };
 
+const percents = Array.from({ length: 10 }, (_, i) => `${i * 10}-${i * 10 + 10}%`);
 const ORDERS = {
   Weekday: DAYS,
+  Result: OUTCOMES,
+  'CPL range': CPL_LABELS,
+  'Accuracy range': percents,
+  'Win chance range': percents,
+  'Time variance': ['Very consistent', 'Quite consistent', 'Medium', 'Quite variable', 'Very variable'],
   'Game phase': ['Opening', 'Middlegame', 'Endgame'],
   'Material imbalance': ['Down 4+', 'Down 1-3', 'Equal', 'Up 1-3', 'Up 4+'],
   'Move time': ['0-1s', '1-3s', '3-10s', '10-30s', '30s+'],
@@ -72,22 +91,26 @@ function valueOf(metric, g, m) {
 }
 
 export function aggregate(games, dimension, metric) {
-  const perMove = dimension in MOVE_DIMENSIONS || !!METRICS[metric]?.[1];
+  const perMove = dimension in MOVE_DIMENSIONS || !!METRICS[metric]?.[1] || !!STACKED[metric]?.perMove;
   const groups = new Map();
   for (const g of games) {
     const seen = new Set();
     for (const m of perMove ? g.m : [null]) {
       const key = DIMENSIONS[dimension](g, m);
       if (key == null) continue;
-      const r = groups.get(key) || { key, games: 0, parts: {}, sum: 0, n: 0 };
+      const r = groups.get(key) || { key, games: 0, parts: {}, total: 0, sum: 0, n: 0 };
       groups.set(key, r);
       const first = !seen.has(key);
       seen.add(key);
       if (first) {
         r.games++;
-        if (STACKED[metric]) {
-          const part = STACKED[metric].value(g);
+      }
+      const stack = STACKED[metric];
+      if (stack && (stack.perMove || first)) {
+        const part = stack.value(g, m);
+        if (part != null) {
           r.parts[part] = (r.parts[part] || 0) + 1;
+          r.total++;
         }
       }
       if (METRICS[metric] && (first || m && (METRICS[metric][1] || METRICS[metric][2]))) {

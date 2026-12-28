@@ -2,7 +2,7 @@
 
 Desktop app that imports your Lichess and Chess.com games and breaks them down like Lichess Insights.
 
-Release builds bundle Stockfish. From source, run `python3 scripts/fetch_stockfish.py` or have Stockfish on PATH; `STOCKFISH` overrides both. Blurs and time variance need data only Lichess has.
+Release builds bundle Stockfish. From source, run `python3 scripts/fetch_stockfish.py` or have Stockfish on PATH; `STOCKFISH` overrides both. Blurs are skipped because the game exports don't include them.
 
 ```sh
 npm test

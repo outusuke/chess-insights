@@ -44,3 +44,35 @@ test('averages skip games without the metric', () => {
   const [row] = aggregate([li, cc], 'Time control', 'Accuracy');
   assert.deepEqual([row.games, row.n, row.value], [2, 1, 80]);
 });
+
+test('time variance uses a 13-move window', () => {
+  const sans = 'Nf3 Nf6 Ng1 Ng8 '.repeat(7).trim();
+  const g = derive({ color: 'white', sans, spent: Array(14).fill(2) });
+  assert.deepEqual([g.m[5].variance, g.m[6].variance, g.m[6].varianceRange, g.m[8].variance], [null, 0, 'Very consistent', null]);
+});
+
+test('buckets evals into ranges', () => {
+  const [a, b] = derive({ color: 'white', sans: 'e4 e5 d4', evals: [15, 15, -585] }).m;
+  assert.deepEqual([a.cplRange, a.accuracyRange, a.winRange, b.cplRange], ['Perfect', '90-100%', '50-60%', '>500']);
+});
+
+test('per-move stacked metrics count moves', () => {
+  const [row] = aggregate([li], 'Color', 'Piece moved');
+  assert.deepEqual([row.games, row.total, row.parts], [1, 2, { Pawn: 1, Queen: 1 }]);
+});
+
+test('variants that cannot be replayed keep game data', () => {
+  const g = derive(fromLichess({
+    id: 'v', variant: 'crazyhouse', source: 'pool', players: { white: { user: { name: 'Me' } }, black: {} },
+    moves: 'e4 d5 exd5 Qxd5 P@e6',
+  }, 'me'));
+  assert.deepEqual([g.variant, g.source, g.moves, g.m.length, g.queenTrade], ['Crazyhouse', 'Pool', 3, 0, null]);
+});
+
+test('opening variation drops move numbers', () => {
+  const g = fromChesscom({
+    rules: 'chess', time_control: '60', white: { username: 'me' }, black: { username: 'x', result: 'win' },
+    eco: 'https://www.chess.com/openings/Sicilian-Defense-Najdorf-Variation-6.Be3',
+  }, 'me');
+  assert.equal(g.variation, 'Sicilian Defense Najdorf Variation');
+});
