@@ -1,0 +1,114 @@
+name: Android
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach the build to (blank just builds)"
+  release:
+    types: [published]
+jobs:
+  preflight:
+    name: Check signing secrets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          missing=0
+          for name in KEYSTORE_B64 KEYSTORE_PASSWORD KEY_ALIAS; do
+            if [ -z "${!name}" ]; then echo "::error::secret for $name is empty"; missing=1; fi
+          done
+          exit $missing
+
+  apk:
+    name: Build APK (arm64)
+    needs: preflight
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      NDK_VERSION: "30.0.16248370"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Apply VERSION
+        run: python3 scripts/set_version.py
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK + NDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools ndk;${{ env.NDK_VERSION }}"
+
+      - name: Point the build at the NDK
+        run: |
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Build Stockfish for Android (arm64)
+        run: |
+          python3 scripts/fetch_stockfish.py --android \
+            "$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++" libstockfish.so
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Generate the Android project
+        run: |
+          cargo tauri android init --ci
+          cargo tauri icon src-tauri/icons/icon.png
+
+      - name: Package Stockfish into the APK
+        run: python3 scripts/patch_android.py libstockfish.so
+
+      - name: Build release APK
+        run: cargo tauri android build --apk --target aarch64
+
+      - name: Sign APK
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          UNSIGNED=$(find src-tauri/gen/android -name '*-unsigned.apk' | head -n1)
+          echo "unsigned: $UNSIGNED"
+          echo "$KEYSTORE_B64" | base64 -d > release.jks
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)
+          "$APKSIGNER" sign --ks release.jks --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --ks-key-alias "$KEY_ALIAS" --out chess-insights-arm64.apk "$UNSIGNED"
+          "$APKSIGNER" verify --print-certs chess-insights-arm64.apk
+          rm -f release.jks
+
+      - name: Check the libraries made it into the APK
+        run: |
+          for lib in libstockfish libchess_insights_lib; do
+            unzip -l chess-insights-arm64.apk "lib/arm64-v8a/$lib.so"
+          done
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: chess-insights-android
+          path: chess-insights-arm64.apk
+
+      - name: Attach to release
+        if: github.event_name == 'release' || inputs.tag != ''
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.event.release.tag_name || inputs.tag }}
+          files: chess-insights-arm64.apk

@@ -1,0 +1,83 @@
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use tauri::{AppHandle, Manager};
+
+fn white_score(line: &str, black_to_move: bool) -> Option<i32> {
+    let mut words = line.split_whitespace().skip_while(|w| *w != "score").skip(1);
+    let kind = words.next()?;
+    let n: i32 = words.next()?.parse().ok()?;
+    let score = match kind {
+        "mate" if n > 0 => 10000,
+        "mate" => -10000,
+        _ => n,
+    };
+    Some(if black_to_move { -score } else { score })
+}
+
+// Android only allows running binaries from the app's own native library folder
+#[cfg(target_os = "android")]
+fn native_lib_dir() -> Option<PathBuf> {
+    let maps = std::fs::read_to_string("/proc/self/maps").ok()?;
+    let line = maps.lines().find(|l| l.ends_with("/libchess_insights_lib.so"))?;
+    PathBuf::from(&line[line.find('/')?..]).parent().map(PathBuf::from)
+}
+
+fn stockfish_path(app: &AppHandle) -> PathBuf {
+    if let Some(path) = std::env::var_os("STOCKFISH") {
+        return path.into();
+    }
+    #[cfg(target_os = "android")]
+    if let Some(dir) = native_lib_dir() {
+        return dir.join("libstockfish.so");
+    }
+    let name = if cfg!(windows) { "stockfish.exe" } else { "stockfish" };
+    app.path()
+        .resource_dir()
+        .ok()
+        .map(|dir| dir.join("resources/stockfish").join(name))
+        .filter(|path| path.is_file())
+        .unwrap_or_else(|| name.into())
+}
+
+#[tauri::command(async)]
+fn evaluate(app: AppHandle, fens: Vec<String>, nodes: u32) -> Result<Vec<i32>, String> {
+    let mut command = Command::new(stockfish_path(&app));
+    command.stdin(Stdio::piped()).stdout(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW, otherwise a console flashes up
+        command.creation_flags(0x0800_0000);
+    }
+    let mut child = command
+        .spawn()
+        .map_err(|e| format!("could not start Stockfish: {e}"))?;
+    let mut input = child.stdin.take().ok_or("no stdin")?;
+    let mut lines = BufReader::new(child.stdout.take().ok_or("no stdout")?).lines();
+    let mut scores = Vec::with_capacity(fens.len());
+    for fen in &fens {
+        writeln!(input, "position fen {fen}\ngo nodes {nodes}").map_err(|e| e.to_string())?;
+        let black = fen.split_whitespace().nth(1) == Some("b");
+        let mut score = 0;
+        loop {
+            let line = lines.next().ok_or("Stockfish stopped")?.map_err(|e| e.to_string())?;
+            if line.starts_with("bestmove") {
+                break;
+            }
+            score = white_score(&line, black).unwrap_or(score);
+        }
+        scores.push(score);
+    }
+    let _ = writeln!(input, "quit");
+    let _ = child.wait();
+    Ok(scores)
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![evaluate])
+        .run(tauri::generate_context!())
+        .expect("error while running Chess Insights");
+}

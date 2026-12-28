@@ -1,4 +1,6 @@
 node_modules/
 src-tauri/target/
 src-tauri/gen/
+src-tauri/resources/stockfish/*
+!src-tauri/resources/stockfish/README.txt
 .DS_Store
