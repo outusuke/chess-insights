@@ -84,5 +84,7 @@ test('tutor compares both sides of the same games', () => {
   }));
   const [blitz] = report(games);
   const lost = blitz.rows.at(-1);
+  const [phase, piece, openings] = blitz.groups;
+  assert.deepEqual([phase.rows[0].verdict, piece.rows[0].name, openings.rows[0].hint], ['about the same', 'Pawn', '5 games, score 0%']);
   assert.deepEqual([blitz.analysed, lost.mine, lost.theirs, lost.verdict], [5, 100, 0, 'worse']);
 });

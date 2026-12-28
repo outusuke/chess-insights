@@ -75,3 +75,4 @@ a.game:hover { background: var(--field); }
 .verdict { color: var(--muted); }
 .verdict.better { color: #8ccf3f; }
 .verdict.worse { color: #ff7b7b; }
+#tutor details { margin-top: 10px; }

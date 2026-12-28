@@ -19,22 +19,31 @@ const LIMIT = 12;
 let showAll = false;
 let tab = 'insights';
 
-function renderTutor(shown) {
+function tutorTable(rows) {
   const percent = v => v == null ? '–' : `${v.toFixed(1)}%`;
+  const table = node('table', '');
+  const head = table.createTHead().insertRow();
+  for (const title of ['', 'You', 'Opponents', '']) head.append(node('th', '', title));
+  const body = table.createTBody();
+  for (const r of rows) {
+    const row = body.insertRow();
+    const name = node('th', '', r.name);
+    if (r.hint) name.append(node('small', 'muted', r.hint));
+    row.append(name, node('td', '', percent(r.mine)), node('td', '', percent(r.theirs)), node('td', `verdict ${r.verdict}`, r.verdict));
+  }
+  return table;
+}
+
+function renderTutor(shown) {
   const intro = node('p', 'muted', 'You compared with your opponents in the same games. Position metrics need analysed games.');
   $('tutor').replaceChildren(intro, ...report(shown).map(section => {
     const card = node('section', 'card');
-    const table = node('table', '');
-    const head = table.createTHead().insertRow();
-    for (const title of ['', 'You', 'Opponents', '']) head.append(node('th', '', title));
-    const body = table.createTBody();
-    for (const r of section.rows) {
-      const row = body.insertRow();
-      const name = node('th', '', r.name);
-      if (r.hint) name.append(node('small', 'muted', r.hint));
-      row.append(name, node('td', '', percent(r.mine)), node('td', '', percent(r.theirs)), node('td', `verdict ${r.verdict}`, r.verdict));
+    card.append(node('h2', '', section.speed), node('p', 'muted', `${section.games} games, ${section.analysed} analysed`), tutorTable(section.rows));
+    for (const group of section.groups) {
+      const details = node('details', '');
+      details.append(node('summary', '', group.title), tutorTable(group.rows));
+      card.append(details);
     }
-    card.append(node('h2', '', section.speed), node('p', 'muted', `${section.games} games, ${section.analysed} analysed`), table);
     return card;
   }));
   if (!shown.length) $('tutor').append(node('p', 'muted', 'No games for these filters.'));
