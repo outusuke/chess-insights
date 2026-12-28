@@ -1,0 +1,11 @@
+:root { color-scheme: dark; --bg: #101319; --panel: #171b23; --border: #262c38; --text: #eef0f4; --muted: #9ba3b1; --accent: #7aa2ff; }
+body { margin: 0 auto; max-width: 960px; padding: 16px; background: var(--bg); color: var(--text); font-family: -apple-system, "Segoe UI", Inter, sans-serif; }
+form, #filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+input, select, button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
+.muted { color: var(--muted); }
+.row { display: grid; grid-template-columns: minmax(90px, 220px) 1fr minmax(90px, 180px); gap: 12px; align-items: center; margin: 6px 0; }
+.bar { display: flex; height: 18px; background: var(--panel); border-radius: 4px; overflow: hidden; }
+.value { background: var(--accent); }
+.win { background: #629924; }
+.draw { background: #8a8f99; }
+.loss { background: #cc3333; }
