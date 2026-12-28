@@ -80,6 +80,8 @@ async function importFrom(source, user) {
     await store.save(key, [...known.values()]);
     throw e;
   }
+  // anything not sent again must not force another full import
+  for (const g of known.values()) g.variant ??= 'Standard';
   await store.save(key, [...known.values()]);
 }
 
