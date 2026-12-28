@@ -23,6 +23,8 @@ export function timing(all, side, inc, initial) {
   return { clocks, spent: clocks.map((c, i) => Math.max(0, (i ? clocks[i - 1] : initial) + inc - c)) };
 }
 
+const opponentTiming = t => ({ oppClocks: t ? t.clocks : null, oppSpent: t ? t.spent : null });
+
 export function fromLichess(g, user) {
   if (g.variant === 'fromPosition') return null;
   const side = g.players.white.user?.name.toLowerCase() === user.toLowerCase() ? 0 : 1;
@@ -42,6 +44,7 @@ export function fromLichess(g, user) {
     evals: g.analysis?.map(a => a.eval ?? (a.mate > 0 ? 10000 : -10000)) ?? null,
     initial: g.clock?.initial ?? null,
     ...(g.clock ? timing(clocks, side, g.clock.increment, g.clock.initial) : {}),
+    ...opponentTiming(g.clock && timing(clocks, 1 - side, g.clock.increment, g.clock.initial)),
   };
 }
 
@@ -69,5 +72,6 @@ export function fromChesscom(g, user) {
     evals: null,
     initial: g.time_class === 'daily' ? null : initial,
     ...(g.time_class === 'daily' ? {} : timing(clocks, side, inc, initial)),
+    ...opponentTiming(g.time_class !== 'daily' && timing(clocks, 1 - side, inc, initial)),
   };
 }

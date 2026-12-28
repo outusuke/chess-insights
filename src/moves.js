@@ -61,7 +61,7 @@ export function derive(game) {
       time,
       movetime: time == null ? null : range(time, [1, 3, 10, 30], ['0-1s', '1-3s', '3-10s', '10-30s', '30s+']),
       clockPct: left == null || !game.initial ? null : Math.min(100, 100 * left / game.initial),
-      cpl: null, cplRange: null, accuracy: null, accuracyRange: null, winRange: null, evalRange: null, blunder: null, awareness: null, luck: null,
+      win: null, cpl: null, cplRange: null, accuracy: null, accuracyRange: null, winRange: null, evalRange: null, blunder: null, awareness: null, luck: null,
     };
     m.pressure = m.clockPct == null ? null : range(m.clockPct, [10, 25, 50], ['under 10%', '10-25%', '25-50%', 'over 50%']);
     const sign = side === 'w' ? 1 : -1;
@@ -71,7 +71,8 @@ export function derive(game) {
       const drop = Math.max(0, winPercent(prev) - winPercent(next));
       m.cpl = Math.max(0, prev - next);
       m.cplRange = CPL_LABELS[CPL_CUTS.filter(c => m.cpl > c).length];
-      m.winRange = percentRange(winPercent(prev));
+      m.win = winPercent(prev);
+      m.winRange = percentRange(m.win);
       m.accuracy = accuracy(drop);
       m.accuracyRange = percentRange(m.accuracy);
       m.blunder = drop >= 15 ? 1 : 0;

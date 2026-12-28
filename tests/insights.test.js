@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { family, timing, fromLichess, fromChesscom } from '../src/games.js';
 import { derive } from '../src/moves.js';
 import { aggregate } from '../src/stats.js';
+import { report } from '../src/tutor.js';
 
 const li = derive(fromLichess({
   id: 'a', createdAt: 0, speed: 'blitz', rated: true, status: 'mate', winner: 'black',
@@ -75,4 +76,13 @@ test('opening variation drops move numbers', () => {
     eco: 'https://www.chess.com/openings/Sicilian-Defense-Najdorf-Variation-6.Be3',
   }, 'me');
   assert.equal(g.variation, 'Sicilian Defense Najdorf Variation');
+});
+
+test('tutor compares both sides of the same games', () => {
+  const games = Array.from({ length: 5 }, () => derive({
+    color: 'white', result: 'loss', end: 'outoftime', speed: 'blitz', sans: 'e4 e5', evals: [15, 15],
+  }));
+  const [blitz] = report(games);
+  const lost = blitz.rows.at(-1);
+  assert.deepEqual([blitz.analysed, lost.mine, lost.theirs, lost.verdict], [5, 100, 0, 'worse']);
 });

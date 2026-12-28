@@ -62,3 +62,16 @@ a.game:hover { background: var(--field); }
 .tag.win { color: #8ccf3f; }
 .tag.draw { color: var(--muted); }
 .tag.loss { color: #ff7b7b; }
+#tabs { display: flex; gap: 4px; margin: 12px 0; border-bottom: 1px solid var(--border); }
+#tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
+#tabs [aria-pressed=true] { border-bottom-color: var(--accent); font-weight: 600; }
+#tutor section { margin-top: 10px; overflow-x: auto; }
+#tutor h2 { margin: 0; font-size: 18px; text-transform: capitalize; }
+#tutor section p { margin: 0 0 8px; }
+#tutor table { width: 100%; border-collapse: collapse; }
+#tutor th, #tutor td { padding: 7px 6px; text-align: right; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+#tutor th:first-child { text-align: left; font-weight: normal; }
+#tutor th small { display: block; }
+.verdict { color: var(--muted); }
+.verdict.better { color: #8ccf3f; }
+.verdict.worse { color: #ff7b7b; }

@@ -2,6 +2,7 @@ import * as sources from './import.js';
 import * as store from './store.js';
 import { DIMENSIONS, METRICS, STACKED, aggregate } from './stats.js';
 import { derive, positions } from './moves.js';
+import { report } from './tutor.js';
 
 const $ = id => document.getElementById(id);
 const COLORS = { win: '#629924', draw: '#8a8f99', loss: '#cc3333' };
@@ -16,6 +17,28 @@ const PRESETS = [
 ];
 const LIMIT = 12;
 let showAll = false;
+let tab = 'insights';
+
+function renderTutor(shown) {
+  const percent = v => v == null ? '–' : `${v.toFixed(1)}%`;
+  const intro = node('p', 'muted', 'You compared with your opponents in the same games. Position metrics need analysed games.');
+  $('tutor').replaceChildren(intro, ...report(shown).map(section => {
+    const card = node('section', 'card');
+    const table = node('table', '');
+    const head = table.createTHead().insertRow();
+    for (const title of ['', 'You', 'Opponents', '']) head.append(node('th', '', title));
+    const body = table.createTBody();
+    for (const r of section.rows) {
+      const row = body.insertRow();
+      const name = node('th', '', r.name);
+      if (r.hint) name.append(node('small', 'muted', r.hint));
+      row.append(name, node('td', '', percent(r.mine)), node('td', '', percent(r.theirs)), node('td', `verdict ${r.verdict}`, r.verdict));
+    }
+    card.append(node('h2', '', section.speed), node('p', 'muted', `${section.games} games, ${section.analysed} analysed`), table);
+    return card;
+  }));
+  if (!shown.length) $('tutor').append(node('p', 'muted', 'No games for these filters.'));
+}
 
 const overall = (list, metric) => aggregate(list, () => 'All', metric)[0];
 const format = (v, metric) => v.toFixed(metric === 'Time variance' ? 2 : 1);
@@ -60,6 +83,11 @@ function render() {
     && (!$('speed').value || g.speed === $('speed').value)
     && (!$('color').value || g.color === $('color').value)
     && (!$('rated').checked || g.rated));
+  $('summary').textContent = games.length ? `${shown.length} of ${games.length} games` : '';
+  const tutor = tab === 'tutor';
+  $('tutor').hidden = !tutor;
+  for (const el of [$('tiles'), $('presets'), $('insights'), document.querySelector('.question')]) el.hidden = tutor;
+  if (tutor) return renderTutor(shown);
   const metric = $('metric').value;
   const rows = aggregate(shown, $('dimension').value, metric);
   const max = Math.max(...rows.map(r => Math.abs(r.value || 0)), 1);
@@ -82,7 +110,6 @@ function render() {
     const [, m, d] = PRESETS[button.dataset.index];
     button.setAttribute('aria-pressed', m === metric && d === $('dimension').value);
   }
-  $('summary').textContent = games.length ? `${shown.length} of ${games.length} games` : '';
   $('legend').replaceChildren(...keys.map(k => {
     const item = node('span', '', k);
     const dot = node('i', '');
@@ -178,7 +205,7 @@ async function importFrom(source, user) {
   const key = `${source}:${user.toLowerCase()}`;
   const known = new Map(((await store.load(key)) || []).map(g => [g.id, g]));
   // games saved by an older version trigger one full re-import
-  const stale = [...known.values()].some(g => g.variant == null || g.site === 'Chess.com' && g.url == null);
+  const stale = [...known.values()].some(g => g.variant == null || g.site === 'Chess.com' && g.url == null || g.oppClocks === undefined);
   const since = stale ? 0 : [...known.values()].reduce((m, g) => Math.max(m, g.date), 0);
   let count = 0;
   try {
@@ -196,6 +223,7 @@ async function importFrom(source, user) {
   // anything not sent again must not force another full import
   for (const g of known.values()) {
     g.variant ??= 'Standard';
+    if (g.oppClocks === undefined) g.oppClocks = null;
     if (g.site === 'Chess.com') g.url ??= '';
   }
   await store.save(key, [...known.values()]);
@@ -280,6 +308,13 @@ $('presets').append(...PRESETS.map(([name, metric, dimension], i) => {
   };
   return button;
 }));
+for (const button of $('tabs').children) {
+  button.onclick = () => {
+    tab = button.dataset.tab;
+    for (const other of $('tabs').children) other.setAttribute('aria-pressed', other === button);
+    render();
+  };
+}
 $('more').onclick = () => { showAll = !showAll; render(); };
 $('filters').onchange = () => { showAll = false; render(); };
 // Stockfish is only available in the desktop app
