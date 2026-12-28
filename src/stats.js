@@ -16,32 +16,90 @@ export const DIMENSIONS = {
   Month: g => `${new Date(g.date).getFullYear()}-${pad(new Date(g.date).getMonth() + 1)}`,
   'Game length': g => g.moves <= 20 ? '1-20' : g.moves <= 40 ? '21-40' : g.moves <= 60 ? '41-60' : '61+',
   'Game ending': g => g.end,
+  Rated: g => g.rated ? 'rated' : 'casual',
+  'My castling': g => g.myCastle,
+  'Opponent castling': g => g.oppCastle,
+  'Queen trade': g => g.queenTrade,
 };
 
-export const METRICS = {
-  'Win / draw / loss': null,
-  Accuracy: 'accuracy',
-  'Centipawn loss': 'acpl',
-  'Blunders per game': 'blunders',
-  'Seconds per move': 'moveTime',
-  'Moves per game': 'moves',
-  'Opponent rating': 'oppRating',
+const MOVE_DIMENSIONS = {
+  'Piece moved': 'piece', 'Game phase': 'phase', 'Material imbalance': 'material',
+  'Move time': 'movetime', 'Time pressure': 'pressure', Evaluation: 'evalRange',
 };
+for (const [name, key] of Object.entries(MOVE_DIMENSIONS)) DIMENSIONS[name] = (g, m) => m[key];
+
+const byName = (a, b) => a.localeCompare(b);
+const OUTCOMES = ['win', 'draw', 'loss'];
+export const STACKED = {
+  Result: { value: g => g.result, order: (a, b) => OUTCOMES.indexOf(a) - OUTCOMES.indexOf(b) },
+  Termination: { value: g => g.end, order: byName },
+};
+
+// [field, always per move, field to use under a move dimension]
+export const METRICS = {
+  Result: null,
+  Termination: null,
+  Accuracy: ['accuracy', false, 'accuracy'],
+  'Centipawn loss': ['acpl', false, 'cpl'],
+  'Blunders per game': ['blunders'],
+  'Tactical awareness %': ['awareness', true],
+  'Luck %': ['luck', true],
+  'Seconds per move': ['time', true],
+  'Clock left %': ['clockPct', true],
+  'Moves per game': ['moves'],
+  'Number of moves': ['count', true],
+  'Opponent rating': ['oppRating'],
+  Performance: ['performance'],
+  'Rating change': ['ratingDiff'],
+};
+
+const ORDERS = {
+  Weekday: DAYS,
+  'Game phase': ['Opening', 'Middlegame', 'Endgame'],
+  'Material imbalance': ['Down 4+', 'Down 1-3', 'Equal', 'Up 1-3', 'Up 4+'],
+  'Move time': ['0-1s', '1-3s', '3-10s', '10-30s', '30s+'],
+  'Time pressure': ['under 10%', '10-25%', '25-50%', 'over 50%'],
+  Evaluation: ['Losing', 'Worse', 'Equal', 'Better', 'Winning'],
+};
+
+function valueOf(metric, g, m) {
+  const [field] = METRICS[metric];
+  if (field === 'count') return 1;
+  if (field === 'performance') return g.oppRating == null ? null : g.oppRating + { win: 500, draw: 0, loss: -500 }[g.result];
+  const [, always, moveField = field] = METRICS[metric];
+  if (always) return m[field];
+  return m ? m[moveField] : g[field];
+}
 
 export function aggregate(games, dimension, metric) {
+  const perMove = dimension in MOVE_DIMENSIONS || !!METRICS[metric]?.[1];
   const groups = new Map();
   for (const g of games) {
-    const key = DIMENSIONS[dimension](g);
-    if (key == null) continue;
-    const r = groups.get(key) || { key, games: 0, win: 0, draw: 0, loss: 0, sum: 0, n: 0 };
-    groups.set(key, r);
-    r.games++;
-    r[g.result]++;
-    const v = g[METRICS[metric]];
-    if (v != null) { r.sum += v; r.n++; }
+    const seen = new Set();
+    for (const m of perMove ? g.m : [null]) {
+      const key = DIMENSIONS[dimension](g, m);
+      if (key == null) continue;
+      const r = groups.get(key) || { key, games: 0, parts: {}, sum: 0, n: 0 };
+      groups.set(key, r);
+      const first = !seen.has(key);
+      seen.add(key);
+      if (first) {
+        r.games++;
+        if (STACKED[metric]) {
+          const part = STACKED[metric].value(g);
+          r.parts[part] = (r.parts[part] || 0) + 1;
+        }
+      }
+      if (METRICS[metric] && (first || m && (METRICS[metric][1] || METRICS[metric][2]))) {
+        const v = valueOf(metric, g, m);
+        if (v != null) { r.sum += v; r.n++; }
+      }
+    }
   }
-  const rows = [...groups.values()].map(r => ({ ...r, value: r.n ? r.sum / r.n : null }));
-  if (dimension === 'Weekday') return rows.sort((a, b) => DAYS.indexOf(a.key) - DAYS.indexOf(b.key));
-  if (['Hour', 'Month', 'Game length'].includes(dimension)) return rows.sort((a, b) => a.key.localeCompare(b.key));
+  const total = METRICS[metric]?.[0] === 'count';
+  const rows = [...groups.values()].map(r => ({ ...r, value: total ? r.sum : r.n ? r.sum / r.n : null }));
+  const order = ORDERS[dimension];
+  if (order) return rows.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  if (['Hour', 'Month', 'Game length'].includes(dimension)) return rows.sort((a, b) => byName(a.key, b.key));
   return rows.sort((a, b) => b.games - a.games);
 }

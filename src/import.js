@@ -11,7 +11,7 @@ async function get(url, headers) {
 export async function lichess(user, since, onGame) {
   const q = new URLSearchParams({
     perfType: 'ultraBullet,bullet,blitz,rapid,classical,correspondence',
-    clocks: true, opening: true, accuracy: true, moves: true,
+    clocks: true, opening: true, accuracy: true, moves: true, evals: true,
   });
   if (since) q.set('since', since);
   const res = await get(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?${q}`, { Accept: 'application/x-ndjson' });

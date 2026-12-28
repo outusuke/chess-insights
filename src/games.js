@@ -6,14 +6,9 @@ export function family(name = '') {
   return (m ? m[0] : clean.split(/:| \d/)[0]).trim() || 'Unknown';
 }
 
-export function secondsPerMove(clocks, side, initial, inc) {
-  let prev = initial, total = 0, n = 0;
-  for (let i = side; i < clocks.length; i += 2) {
-    total += Math.max(0, prev + inc - clocks[i]);
-    prev = clocks[i];
-    n++;
-  }
-  return n ? total / n : null;
+export function timing(all, side, inc, initial) {
+  const clocks = all.filter((_, i) => i % 2 === side);
+  return { clocks, spent: clocks.map((c, i) => Math.max(0, (i ? clocks[i - 1] : initial) + inc - c)) };
 }
 
 export function fromLichess(g, user) {
@@ -28,13 +23,16 @@ export function fromLichess(g, user) {
     end: g.status, opening: family(g.opening?.name),
     rating: me.rating ?? null, oppRating: opp.rating ?? null,
     accuracy: me.analysis?.accuracy ?? null, acpl: me.analysis?.acpl ?? null, blunders: me.analysis?.blunder ?? null,
-    moves: Math.ceil((g.moves ? g.moves.split(' ').length : 0) / 2),
-    moveTime: g.clock ? secondsPerMove(clocks, side, g.clock.initial, g.clock.increment) : null,
+    ratingDiff: me.ratingDiff ?? null,
+    sans: g.moves || '',
+    evals: g.analysis?.map(a => a.eval ?? (a.mate > 0 ? 10000 : -10000)) ?? null,
+    initial: g.clock?.initial ?? null,
+    ...(g.clock ? timing(clocks, side, g.clock.increment, g.clock.initial) : {}),
   };
 }
 
 export function fromChesscom(g, user) {
-  if (g.rules !== 'chess') return null;
+  if (g.rules !== 'chess' || g.initial_setup && !g.initial_setup.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w')) return null;
   const side = g.white.username.toLowerCase() === user.toLowerCase() ? 0 : 1;
   const me = side ? g.black : g.white;
   const opp = side ? g.white : g.black;
@@ -50,7 +48,10 @@ export function fromChesscom(g, user) {
     opening: family(slug.replace(/-/g, ' ')),
     rating: me.rating, oppRating: opp.rating,
     accuracy: g.accuracies?.[side ? 'black' : 'white'] ?? null, acpl: null, blunders: null,
-    moves: Math.ceil(clocks.length / 2),
-    moveTime: g.time_class === 'daily' ? null : secondsPerMove(clocks, side, initial, inc),
+    ratingDiff: null,
+    sans: pgn.split(/\n\n/).pop().replace(/\{[^}]*\}|\d+\.+|1-0|0-1|1\/2-1\/2|\*|[?!]/g, ' ').trim().split(/\s+/).join(' '),
+    evals: null,
+    initial: g.time_class === 'daily' ? null : initial,
+    ...(g.time_class === 'daily' ? {} : timing(clocks, side, inc, initial)),
   };
 }

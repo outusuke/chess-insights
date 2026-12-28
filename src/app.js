@@ -1,6 +1,7 @@
 import * as sources from './import.js';
 import * as store from './store.js';
-import { DIMENSIONS, METRICS, aggregate } from './stats.js';
+import { DIMENSIONS, METRICS, STACKED, aggregate } from './stats.js';
+import { derive, positions } from './moves.js';
 
 const $ = id => document.getElementById(id);
 let games = [];
@@ -27,23 +28,26 @@ function render() {
     && (!$('rated').checked || g.rated));
   const metric = $('metric').value;
   const rows = aggregate(shown, $('dimension').value, metric);
-  const max = Math.max(...rows.map(r => r.value || 0), 1);
+  const max = Math.max(...rows.map(r => Math.abs(r.value || 0)), 1);
   $('summary').textContent = `${shown.length} of ${games.length} games`;
   $('chart').replaceChildren(...rows.map(r => {
     const bar = node('div', 'bar');
     let label;
-    if (METRICS[metric]) {
+    if (!STACKED[metric]) {
       const fillBar = node('i', 'value');
-      fillBar.style.width = `${100 * (r.value || 0) / max}%`;
+      fillBar.style.width = `${100 * Math.abs(r.value || 0) / max}%`;
       bar.append(fillBar);
-      label = r.value == null ? 'no data' : `${r.value.toFixed(1)} (${r.n} games)`;
+      label = r.value == null ? 'no data' : `${r.value.toFixed(1)} (${r.games} games)`;
     } else {
-      for (const k of ['win', 'draw', 'loss']) {
+      const parts = Object.entries(r.parts).sort((x, y) => STACKED[metric].order(x[0], y[0]));
+      parts.forEach(([k, n], i) => {
         const part = node('i', k);
-        part.style.width = `${100 * r[k] / r.games}%`;
+        part.style.width = `${100 * n / r.games}%`;
+        if (!['win', 'draw', 'loss'].includes(k)) part.style.background = `hsl(${i * 67} 45% 50%)`;
+        part.title = `${k}: ${n}`;
         bar.append(part);
-      }
-      label = `${['win', 'draw', 'loss'].map(k => Math.round(100 * r[k] / r.games)).join(' / ')}% (${r.games})`;
+      });
+      label = `${parts.map(([k, n]) => `${k} ${Math.round(100 * n / r.games)}%`).join(', ')} (${r.games})`;
     }
     const row = node('div', 'row');
     row.append(node('span', '', r.key), bar, node('span', 'muted', label));
@@ -60,11 +64,12 @@ async function refresh() {
 async function importFrom(source, user) {
   const key = `${source}:${user.toLowerCase()}`;
   const known = new Map(((await store.load(key)) || []).map(g => [g.id, g]));
+  if ([...known.values()].some(g => g.sans == null)) known.clear();
   const since = [...known.values()].reduce((m, g) => Math.max(m, g.date), 0);
   let count = 0;
   try {
     await sources[source](user, since, g => {
-      known.set(g.id, g);
+      try { known.set(g.id, derive(g)); } catch { return; }
       if (++count % 100 === 0) $('status').textContent = `${source}: ${count} games`;
     });
   } catch (e) {
@@ -89,6 +94,33 @@ $('import').onsubmit = async e => {
   await refresh();
   $('status').textContent = errors.join('; ') || 'Import finished';
   $('go').disabled = false;
+};
+
+let stop = false;
+$('stop').onclick = () => { stop = true; };
+$('analyse').onclick = async () => {
+  stop = false;
+  $('analyse').disabled = $('go').disabled = $('clear').disabled = true;
+  try {
+    for (const key of await store.keys()) {
+      const list = await store.load(key);
+      const todo = list.map((g, i) => i).filter(i => !list[i].evals && list[i].sans).reverse();
+      for (const [done, i] of todo.entries()) {
+        if (stop) break;
+        $('status').textContent = `${key}: analysing ${done + 1} of ${todo.length}`;
+        const fens = positions(list[i].sans).map(m => m.after);
+        const evals = await window.__TAURI__.core.invoke('evaluate', { fens, nodes: 200000 });
+        list[i] = derive({ ...list[i], evals });
+        if (done % 10 === 9) await store.save(key, list);
+      }
+      await store.save(key, list);
+    }
+    $('status').textContent = stop ? 'Analysis paused' : 'Analysis finished';
+  } catch (e) {
+    $('status').textContent = String(e);
+  }
+  await refresh();
+  $('analyse').disabled = $('go').disabled = $('clear').disabled = false;
 };
 
 $('clear').onclick = async () => {
