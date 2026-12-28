@@ -36,6 +36,7 @@ function tutorTable(rows) {
 
 function renderTutor(shown) {
   const intro = node('p', 'muted', 'You compared with your opponents in the same games. Position metrics need analysed games.');
+  if (shown.some(g => g.oppClocks === undefined)) intro.textContent += ' Press Import once to add your opponents\' clock times.';
   $('tutor').replaceChildren(intro, ...report(shown).map(section => {
     const card = node('section', 'card');
     card.append(node('h2', '', section.speed), node('p', 'muted', `${section.games} games, ${section.analysed} analysed`), tutorTable(section.rows));

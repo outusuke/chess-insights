@@ -88,3 +88,12 @@ test('tutor compares both sides of the same games', () => {
   assert.deepEqual([phase.rows[0].verdict, piece.rows[0].name, openings.rows[0].hint], ['about the same', 'Pawn', '5 games, score 0%']);
   assert.deepEqual([blitz.analysed, lost.mine, lost.theirs, lost.verdict], [5, 100, 0, 'worse']);
 });
+
+test('tutor handles games saved without win chances', () => {
+  const games = Array.from({ length: 5 }, () => {
+    const g = derive({ color: 'white', result: 'win', speed: 'blitz', sans: 'e4 d5 exd5 Qxd5 Nc3 Qxg2 Bxg2 a6 d4', evals: [0, 0, 0, 0, 0, -800, 900, 900, 900] });
+    return { ...g, m: g.m.map(({ win, ...m }) => m) };
+  });
+  const conversion = report(games)[0].rows.find(r => r.name === 'Conversion');
+  assert.equal(conversion.mine, 100);
+});

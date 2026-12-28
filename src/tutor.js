@@ -2,18 +2,29 @@ import { derive } from './moves.js';
 
 const OPPOSITE = { win: 'loss', loss: 'win', draw: 'draw' };
 const TIMEOUTS = ['outoftime', 'timeout'];
-const cache = new WeakMap();
+const own = new WeakMap();
+const other = new WeakMap();
+
+const flip = g => ({
+  ...g, color: g.color === 'white' ? 'black' : 'white', result: OPPOSITE[g.result],
+  spent: g.oppSpent, clocks: g.oppClocks, accuracy: null, acpl: null, blunders: null,
+});
+
+// games saved by an older version lack per-move win chances, so derive those again
+function mine(g) {
+  if (!g.evals?.length || g.m.some(m => m.win != null)) return g;
+  if (!own.has(g)) own.set(g, derive(g));
+  return own.get(g);
+}
 
 // the same game seen from the other side, so opponents are measured identically
 function opponent(g) {
-  if (!cache.has(g)) {
-    cache.set(g, derive({
-      ...g, color: g.color === 'white' ? 'black' : 'white', result: OPPOSITE[g.result],
-      spent: g.oppSpent, clocks: g.oppClocks, accuracy: null, acpl: null, blunders: null,
-    }));
-  }
-  return cache.get(g);
+  if (!other.has(g)) other.set(g, derive(flip(g)));
+  return other.get(g);
 }
+
+const clockUsed = g => g.result === 'loss' && g.initial && g.clocks?.length
+  ? [100 - Math.min(100, 100 * g.clocks.at(-1) / g.initial)] : [];
 
 const analysed = g => !!g.evals?.length && (g.variant ?? 'Standard') === 'Standard';
 
@@ -26,7 +37,7 @@ const METRICS = [
   { name: 'Resourcefulness', hint: 'saved a losing position', analysis: true,
     values: g => g.m.some(m => m.win < 33.3 && m.imbalance < -1) ? [g.result === 'loss' ? 0 : 100] : [] },
   { name: 'Clock used in losses', hint: 'more means time was not wasted',
-    values: g => g.result === 'loss' && g.m.at(-1)?.clockPct != null ? [100 - g.m.at(-1).clockPct] : [] },
+    values: clockUsed },
   { name: 'Lost on time', lower: true, values: g => [g.result === 'loss' && TIMEOUTS.includes(g.end) ? 100 : 0] },
 ];
 
@@ -81,7 +92,11 @@ export function report(games) {
   for (const g of games) speeds.set(g.speed, [...(speeds.get(g.speed) || []), g]);
   return [...speeds].sort((a, b) => b[1].length - a[1].length).map(([speed, list]) => {
     const deep = list.filter(analysed);
-    const sides = { all: [list, list.map(opponent)], deep: [deep, deep.map(opponent)] };
+    // only position metrics replay the moves, which is slow over thousands of games
+    const sides = {
+      all: [list, list.map(g => ({ ...g, color: null, result: OPPOSITE[g.result], clocks: g.oppClocks }))],
+      deep: [deep.map(mine), deep.map(opponent)],
+    };
     return {
       speed, games: list.length, analysed: deep.length,
       groups: deep.length ? breakdowns(...sides.deep) : [],
