@@ -99,12 +99,13 @@ export function aggregate(games, dimension, metric) {
     for (const m of perMove ? g.m : [null]) {
       const key = pick(g, m);
       if (key == null) continue;
-      const r = groups.get(key) || { key, games: 0, parts: {}, total: 0, sum: 0, n: 0 };
+      const r = groups.get(key) || { key, games: 0, parts: {}, total: 0, sum: 0, n: 0, list: [] };
       groups.set(key, r);
       const first = !seen.has(key);
       seen.add(key);
       if (first) {
         r.games++;
+        r.list.push(g);
       }
       const stack = STACKED[metric];
       if (stack && (stack.perMove || first)) {

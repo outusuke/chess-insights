@@ -77,6 +77,7 @@ fn evaluate(app: AppHandle, fens: Vec<String>, nodes: u32) -> Result<Vec<i32>, S
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![evaluate])
         .run(tauri::generate_context!())
         .expect("error while running Chess Insights");

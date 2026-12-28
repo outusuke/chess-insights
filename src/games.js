@@ -61,7 +61,7 @@ export function fromChesscom(g, user) {
     end: result === 'win' ? opp.result : me.result,
     opening: family(slug.replace(/-/g, ' ')),
     variation: variation(slug.replace(/-/g, ' ').replace(/[ .]*\b\d+\..*$/, '')),
-    variant: RULES[g.rules], source: g.tournament ? 'Tournament' : g.match ? 'Team match' : 'Other',
+    variant: RULES[g.rules], url: g.url ?? '', source: g.tournament ? 'Tournament' : g.match ? 'Team match' : 'Other',
     rating: me.rating, oppRating: opp.rating,
     accuracy: g.accuracies?.[side ? 'black' : 'white'] ?? null, acpl: null, blunders: null,
     ratingDiff: null,

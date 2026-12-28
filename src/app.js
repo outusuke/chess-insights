@@ -74,6 +74,7 @@ function render() {
   $('more').hidden = !long;
   $('more').textContent = showAll ? 'Show fewer' : `Show all ${rows.length}`;
   $('note').textContent = [
+    visible.length ? 'Select a row to see its games.' : '',
     mean == null ? '' : `The white line marks your average: ${format(mean, metric)}.`,
     visible.some(r => r.games < 5) ? 'Faded rows have under 5 games.' : '',
   ].join(' ').trim();
@@ -116,9 +117,53 @@ function render() {
     figure.append(node('small', '', `${r.games} ${r.games === 1 ? 'game' : 'games'}`));
     const row = node('div', r.games < 5 ? 'row few' : 'row');
     row.append(node('span', 'label', r.key), bar, figure);
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    row.setAttribute('aria-expanded', 'false');
+    const toggle = () => {
+      const open = row.nextElementSibling?.className === 'games';
+      if (open) row.nextElementSibling.remove();
+      else row.after(gameList(r.list));
+      row.setAttribute('aria-expanded', String(!open));
+    };
+    row.onclick = toggle;
+    row.onkeydown = e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      toggle();
+    };
     return row;
   }));
   if (!rows.length) $('chart').append(node('p', 'muted', 'No data for these filters. Some metrics need analysed games.'));
+}
+
+const gameUrl = g => g.site === 'Lichess' ? `https://lichess.org/${g.id.slice(3)}${g.color === 'black' ? '/black' : ''}` : g.url;
+
+function gameList(list) {
+  const box = node('div', 'games');
+  const newest = [...list].sort((a, b) => b.date - a.date);
+  for (const g of newest.slice(0, 50)) {
+    const url = gameUrl(g);
+    const item = node(url ? 'a' : 'div', 'game');
+    if (url) {
+      item.href = url;
+      item.target = '_blank';
+      item.rel = 'noopener';
+      item.onclick = e => {
+        if (!window.__TAURI__) return;
+        e.preventDefault();
+        window.__TAURI__.core.invoke('plugin:opener|open_url', { url }).catch(err => { $('status').textContent = String(err); });
+      };
+    }
+    item.append(
+      node('span', `tag ${g.result}`, g.result),
+      node('span', '', g.opening),
+      node('span', 'muted', [g.speed, g.color, g.oppRating && `vs ${g.oppRating}`, new Date(g.date).toLocaleDateString()].filter(Boolean).join(' · ')),
+    );
+    box.append(item);
+  }
+  if (newest.length > 50) box.append(node('p', 'muted', `Showing the newest 50 of ${newest.length}.`));
+  return box;
 }
 
 async function refresh() {
@@ -133,7 +178,7 @@ async function importFrom(source, user) {
   const key = `${source}:${user.toLowerCase()}`;
   const known = new Map(((await store.load(key)) || []).map(g => [g.id, g]));
   // games saved by an older version trigger one full re-import
-  const stale = [...known.values()].some(g => g.variant == null);
+  const stale = [...known.values()].some(g => g.variant == null || g.site === 'Chess.com' && g.url == null);
   const since = stale ? 0 : [...known.values()].reduce((m, g) => Math.max(m, g.date), 0);
   let count = 0;
   try {
@@ -149,7 +194,10 @@ async function importFrom(source, user) {
     throw e;
   }
   // anything not sent again must not force another full import
-  for (const g of known.values()) g.variant ??= 'Standard';
+  for (const g of known.values()) {
+    g.variant ??= 'Standard';
+    if (g.site === 'Chess.com') g.url ??= '';
+  }
   await store.save(key, [...known.values()]);
 }
 
