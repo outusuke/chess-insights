@@ -6,7 +6,7 @@ import { report } from './tutor.js';
 
 const $ = id => document.getElementById(id);
 const COLORS = { win: '#629924', draw: '#8a8f99', loss: '#cc3333' };
-const SAVED = ['lichess', 'chesscom', 'metric', 'dimension'];
+const SAVED = ['lichess', 'chesscom', 'metric', 'dimension', 'depth'];
 const PRESETS = [
   ['Openings', 'Result', 'Opening'],
   ['Accuracy by speed', 'Accuracy', 'Time control'],
@@ -261,19 +261,30 @@ $('analyse').onclick = async () => {
   $('stop').hidden = false;
   $('analyse').disabled = $('go').disabled = $('clear').disabled = true;
   try {
-    for (const key of await store.keys()) {
-      const list = await store.load(key);
-      const todo = list.map((g, i) => i).filter(i => !list[i].evals && list[i].sans && (list[i].variant ?? 'Standard') === 'Standard').reverse();
-      for (const [done, i] of todo.entries()) {
-        if (stop) break;
-        $('status').textContent = `${key}: analysing ${done + 1} of ${todo.length}`;
-        const fens = positions(list[i].sans).map(m => m.after);
-        const evals = await window.__TAURI__.core.invoke('evaluate', { fens, nodes: 200000 });
-        list[i] = derive({ ...list[i], evals });
-        if (done % 10 === 9) await store.save(key, list);
-      }
-      await store.save(key, list);
+    const lists = new Map();
+    for (const key of await store.keys()) lists.set(key, await store.load(key));
+    // the limit counts analysed games too, so repeat runs never drift into old ones
+    const todo = [...lists]
+      .flatMap(([key, list]) => list.map((g, i) => ({ key, i, g })))
+      .filter(({ g }) => g.sans && (g.variant ?? 'Standard') === 'Standard')
+      .sort((a, b) => b.g.date - a.g.date)
+      .slice(0, +$('depth').value)
+      .filter(({ g }) => !g.evals);
+    const unsaved = new Set();
+    const flush = async () => {
+      for (const key of unsaved) await store.save(key, lists.get(key));
+      unsaved.clear();
+    };
+    for (const [done, { key, i, g }] of todo.entries()) {
+      if (stop) break;
+      $('status').textContent = `Analysing ${done + 1} of ${todo.length}`;
+      const fens = positions(g.sans).map(m => m.after);
+      const evals = await window.__TAURI__.core.invoke('evaluate', { fens, nodes: 200000 });
+      lists.get(key)[i] = derive({ ...g, evals });
+      unsaved.add(key);
+      if (done % 10 === 9) await flush();
     }
+    await flush();
     $('status').textContent = stop ? 'Analysis paused' : 'Analysis finished';
   } catch (e) {
     $('status').textContent = String(e);
@@ -328,7 +339,7 @@ for (const button of $('tabs').children) {
 $('more').onclick = () => { showAll = !showAll; render(); };
 $('filters').onchange = () => { showAll = false; render(); };
 // Stockfish is only available in the desktop app
-$('analyse').hidden = !window.__TAURI__;
+$('analyse').hidden = $('depth').hidden = !window.__TAURI__;
 for (const id of SAVED) {
   const value = localStorage.getItem(id);
   if (value) $(id).value = value;
