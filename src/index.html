@@ -25,7 +25,9 @@
   </details>
   <p id="status" class="muted" role="status"></p>
   <main id="report" hidden>
+    <div id="tiles"></div>
     <div id="filters">
+      <nav id="presets" aria-label="Common questions"></nav>
       <div class="question">
         <label>Show <select id="metric"></select></label>
         <label>by <select id="dimension"></select></label>
@@ -41,6 +43,8 @@
     <section class="card">
       <div id="legend"></div>
       <div id="chart"></div>
+      <p id="note" class="muted"></p>
+      <button id="more" type="button"></button>
     </section>
   </main>
   <p id="empty" class="card muted" hidden>No games yet. Enter a Lichess or Chess.com username and press Import.</p>

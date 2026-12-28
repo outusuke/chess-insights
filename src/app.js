@@ -6,6 +6,38 @@ import { derive, positions } from './moves.js';
 const $ = id => document.getElementById(id);
 const COLORS = { win: '#629924', draw: '#8a8f99', loss: '#cc3333' };
 const SAVED = ['lichess', 'chesscom', 'metric', 'dimension'];
+const PRESETS = [
+  ['Openings', 'Result', 'Opening'],
+  ['Accuracy by speed', 'Accuracy', 'Time control'],
+  ['Best time of day', 'Result', 'Hour'],
+  ['Time pressure', 'Centipawn loss', 'Time pressure'],
+  ['How games end', 'Termination', 'Color'],
+  ['Opponents', 'Result', 'Opponent strength'],
+];
+const LIMIT = 12;
+let showAll = false;
+
+const overall = (list, metric) => aggregate(list, () => 'All', metric)[0];
+const format = (v, metric) => v.toFixed(metric === 'Time variance' ? 2 : 1);
+
+function renderTiles(shown) {
+  const results = overall(shown, 'Result');
+  const rate = k => results ? `${Math.round(100 * (results.parts[k] || 0) / results.total)}%` : '–';
+  const average = metric => {
+    const v = overall(shown, metric)?.value;
+    return v == null ? '–' : format(v, metric);
+  };
+  $('tiles').replaceChildren(...[
+    ['Games', shown.length],
+    ['Win rate', rate('win'), results ? `${rate('draw')} draw, ${rate('loss')} loss` : ''],
+    ['Accuracy', average('Accuracy'), 'analysed games'],
+    ['Blunders per game', average('Blunders per game'), 'analysed games'],
+  ].map(([name, value, hint]) => {
+    const tile = node('div', 'card tile');
+    tile.append(node('span', 'muted', name), node('strong', '', value), node('small', 'muted', hint));
+    return tile;
+  }));
+}
 let games = [];
 
 const fill = (el, values, all) => {
@@ -34,6 +66,21 @@ function render() {
   const stack = STACKED[metric];
   const keys = stack ? [...new Set(rows.flatMap(r => Object.keys(r.parts)))].sort(stack.order) : [];
   const color = k => COLORS[k] || `hsl(${keys.indexOf(k) * 360 / keys.length} 45% 45%)`;
+  const mean = stack || metric === 'Number of moves' ? null : overall(shown, metric)?.value;
+  // only unordered lists, sorted by game count, are cut short
+  const long = rows.length > LIMIT && ['Opening', 'Opening variation', 'Game ending'].includes($('dimension').value);
+  const visible = long && !showAll ? rows.slice(0, LIMIT) : rows;
+  renderTiles(shown);
+  $('more').hidden = !long;
+  $('more').textContent = showAll ? 'Show fewer' : `Show all ${rows.length}`;
+  $('note').textContent = [
+    mean == null ? '' : `The white line marks your average: ${format(mean, metric)}.`,
+    visible.some(r => r.games < 5) ? 'Faded rows have under 5 games.' : '',
+  ].join(' ').trim();
+  for (const button of $('presets').children) {
+    const [, m, d] = PRESETS[button.dataset.index];
+    button.setAttribute('aria-pressed', m === metric && d === $('dimension').value);
+  }
   $('summary').textContent = games.length ? `${shown.length} of ${games.length} games` : '';
   $('legend').replaceChildren(...keys.map(k => {
     const item = node('span', '', k);
@@ -42,14 +89,19 @@ function render() {
     item.prepend(dot);
     return item;
   }));
-  $('chart').replaceChildren(...rows.map(r => {
+  $('chart').replaceChildren(...visible.map(r => {
     const bar = node('div', 'bar');
     const figure = node('span', 'figure');
     if (!stack) {
       const fillBar = node('i', 'value');
       fillBar.style.width = `${100 * Math.abs(r.value || 0) / max}%`;
       bar.append(fillBar);
-      figure.textContent = r.value == null ? 'no data' : r.value.toFixed(metric === 'Time variance' ? 2 : 1);
+      if (mean != null) {
+        const mark = node('b', '');
+        mark.style.left = `${Math.min(100, 100 * Math.abs(mean) / max)}%`;
+        bar.append(mark);
+      }
+      figure.textContent = r.value == null ? 'no data' : format(r.value, metric);
     } else {
       for (const k of keys.filter(k => r.parts[k])) {
         const share = 100 * r.parts[k] / r.total;
@@ -62,7 +114,7 @@ function render() {
       if (!r.total) figure.textContent = 'no data';
     }
     figure.append(node('small', '', `${r.games} ${r.games === 1 ? 'game' : 'games'}`));
-    const row = node('div', 'row');
+    const row = node('div', r.games < 5 ? 'row few' : 'row');
     row.append(node('span', 'label', r.key), bar, figure);
     return row;
   }));
@@ -166,7 +218,22 @@ $('clear').onclick = async () => {
 
 fill($('metric'), Object.keys(METRICS));
 fill($('dimension'), Object.keys(DIMENSIONS));
-$('filters').onchange = render;
+$('presets').append(...PRESETS.map(([name, metric, dimension], i) => {
+  const button = node('button', '', name);
+  button.type = 'button';
+  button.dataset.index = i;
+  button.onclick = () => {
+    for (const [id, value] of [['metric', metric], ['dimension', dimension]]) {
+      $(id).value = value;
+      localStorage.setItem(id, value);
+    }
+    showAll = false;
+    render();
+  };
+  return button;
+}));
+$('more').onclick = () => { showAll = !showAll; render(); };
+$('filters').onchange = () => { showAll = false; render(); };
 // Stockfish is only available in the desktop app
 $('analyse').hidden = !window.__TAURI__;
 for (const id of SAVED) {

@@ -40,3 +40,15 @@ button:disabled { opacity: .5; cursor: default; }
   .spacer { display: none; }
   form label, form input { width: 100%; }
 }
+#tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 4px; }
+.tile strong { display: block; font-size: 28px; font-variant-numeric: tabular-nums; }
+.tile small { display: block; min-height: 1.4em; }
+#presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+#presets button { border-radius: 18px; font-size: 14px; }
+#presets [aria-pressed=true] { border-color: var(--accent); background: #26314d; }
+.bar { position: relative; }
+.bar b { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; }
+.few { opacity: .5; }
+#note { font-size: 13px; margin: 10px 0 0; }
+#note:empty { display: none; }
+#more { margin-top: 10px; }

@@ -92,11 +92,12 @@ function valueOf(metric, g, m) {
 
 export function aggregate(games, dimension, metric) {
   const perMove = dimension in MOVE_DIMENSIONS || !!METRICS[metric]?.[1] || !!STACKED[metric]?.perMove;
+  const pick = typeof dimension === 'function' ? dimension : DIMENSIONS[dimension];
   const groups = new Map();
   for (const g of games) {
     const seen = new Set();
     for (const m of perMove ? g.m : [null]) {
-      const key = DIMENSIONS[dimension](g, m);
+      const key = pick(g, m);
       if (key == null) continue;
       const r = groups.get(key) || { key, games: 0, parts: {}, total: 0, sum: 0, n: 0 };
       groups.set(key, r);
