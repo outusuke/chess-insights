@@ -48,6 +48,14 @@ test('move dimensions count each game once for game metrics', () => {
   assert.equal(row.games, 1);
 });
 
+test('the first move of a Lichess game takes no time', () => {
+  const g = fromLichess({
+    players: { white: { user: { name: 'me' } }, black: {} },
+    clocks: [18000, 18000, 17900, 17900], clock: { initial: 180, increment: 2 },
+  }, 'me');
+  assert.deepEqual([g.spent, g.oppSpent], [[0, 3], [0, 3]]);
+});
+
 test('averages skip games without the metric', () => {
   const [row] = aggregate([li, cc], 'Time control', 'Accuracy');
   assert.deepEqual([row.games, row.n, row.value], [2, 1, 80]);

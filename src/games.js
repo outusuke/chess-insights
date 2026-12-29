@@ -23,6 +23,13 @@ export function timing(all, side, inc, initial) {
   return { clocks, spent: clocks.map((c, i) => Math.max(0, (i ? clocks[i - 1] : initial) + inc - c)) };
 }
 
+// Lichess clocks don't run on a player's first move, so it takes no time
+function lichessTiming(all, side, inc, initial) {
+  const t = timing(all, side, inc, initial);
+  if (t.spent.length) t.spent[0] = 0;
+  return t;
+}
+
 const opponentTiming = t => ({ oppClocks: t ? t.clocks : null, oppSpent: t ? t.spent : null });
 
 export function fromLichess(g, user) {
@@ -43,8 +50,8 @@ export function fromLichess(g, user) {
     sans: g.moves || '',
     evals: g.analysis?.map(a => a.eval ?? (a.mate > 0 ? 10000 : -10000)) ?? null,
     initial: g.clock?.initial ?? null,
-    ...(g.clock ? timing(clocks, side, g.clock.increment, g.clock.initial) : {}),
-    ...opponentTiming(g.clock && timing(clocks, 1 - side, g.clock.increment, g.clock.initial)),
+    ...(g.clock ? lichessTiming(clocks, side, g.clock.increment, g.clock.initial) : {}),
+    ...opponentTiming(g.clock && lichessTiming(clocks, 1 - side, g.clock.increment, g.clock.initial)),
   };
 }
 
