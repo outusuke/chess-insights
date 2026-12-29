@@ -313,7 +313,7 @@ $('analyse').onclick = async () => {
       while (!stop && next < todo.length) {
         const { key, i, g } = todo[next++];
         const fens = positions(g.sans).map(m => m.after);
-        const evals = await window.__TAURI__.core.invoke('evaluate', { fens, nodes: 50000 });
+        const evals = await window.__TAURI__.core.invoke('evaluate', { fens, nodes: 10000 });
         lists.get(key)[i] = derive({ ...g, evals });
         unsaved.add(key);
         if (++done % 10 === 0) saving = saving.then(flush);
@@ -321,8 +321,8 @@ $('analyse').onclick = async () => {
       }
     };
     progress();
-    // one engine per physical core, assuming two threads each
-    const workers = Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 2) / 2)));
+    // one single-threaded engine per CPU thread
+    const workers = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2));
     await Promise.all(Array.from({ length: workers }, worker));
     await saving;
     await flush();
