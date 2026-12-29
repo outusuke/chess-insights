@@ -163,7 +163,7 @@ function render() {
     const bar = node('div', 'bar');
     const figure = node('span', 'figure');
     if (!stack) {
-      const fillBar = node('i', 'value');
+      const fillBar = node('i', r.value < 0 ? 'value negative' : 'value');
       fillBar.style.width = `${100 * Math.abs(r.value || 0) / max}%`;
       bar.append(fillBar);
       if (mean != null) {
@@ -271,9 +271,14 @@ async function importFrom(source, user) {
   await store.save(key, [...known.values()]);
 }
 
+// all three write to the store, so they can't overlap
+const setBusy = busy => {
+  for (const id of ['go', 'analyse', 'clear']) $(id).disabled = busy;
+};
+
 $('import').onsubmit = async e => {
   e.preventDefault();
-  $('go').disabled = true;
+  setBusy(true);
   const errors = [];
   for (const source of ['lichess', 'chesscom']) {
     const user = $(source).value.trim();
@@ -283,7 +288,7 @@ $('import').onsubmit = async e => {
   }
   await refresh();
   $('status').textContent = errors.join('; ') || 'Import finished';
-  $('go').disabled = false;
+  setBusy(false);
 };
 
 $('export').onclick = async () => {
@@ -315,7 +320,7 @@ $('stop').onclick = () => { stop = true; };
 $('analyse').onclick = async () => {
   stop = false;
   $('stop').hidden = false;
-  $('analyse').disabled = $('go').disabled = $('clear').disabled = true;
+  setBusy(true);
   try {
     const lists = new Map();
     for (const key of await store.keys()) lists.set(key, await store.load(key));
@@ -351,16 +356,20 @@ $('analyse').onclick = async () => {
     progress();
     // one single-threaded engine per CPU thread
     const workers = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2));
-    await Promise.all(Array.from({ length: workers }, worker));
+    // let every engine finish before saving, even if one fails
+    let failure;
+    const run = () => worker().catch(e => { stop = true; failure ??= e; });
+    await Promise.all(Array.from({ length: workers }, run));
     await saving;
     await flush();
+    if (failure) throw failure;
     $('status').textContent = stop ? 'Analysis paused' : 'Analysis finished';
   } catch (e) {
     $('status').textContent = String(e);
   }
   await refresh();
   $('stop').hidden = true;
-  $('analyse').disabled = $('go').disabled = $('clear').disabled = false;
+  setBusy(false);
 };
 
 let armed = 0;
@@ -429,6 +438,7 @@ for (const button of $('tabs').children) {
 }
 $('more').onclick = () => { showAll = !showAll; render(); };
 $('filters').onchange = () => { showAll = false; render(); };
+$('metric').onchange = $('dimension').onchange = $('filters').onchange;
 // Stockfish is only available in the desktop app
 $('analyse').hidden = $('depth').hidden = !window.__TAURI__;
 for (const id of SAVED) {
