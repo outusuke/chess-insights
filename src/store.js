@@ -1,8 +1,12 @@
-const open = () => new Promise((resolve, reject) => {
+let connection;
+const open = () => connection ??= new Promise((resolve, reject) => {
   const req = indexedDB.open('insights', 1);
   req.onupgradeneeded = () => req.result.createObjectStore('accounts');
-  req.onsuccess = () => resolve(req.result);
-  req.onerror = () => reject(req.error);
+  req.onsuccess = () => {
+    req.result.onclose = () => { connection = null; };
+    resolve(req.result);
+  };
+  req.onerror = () => { connection = null; reject(req.error); };
 });
 
 async function run(mode, action) {
