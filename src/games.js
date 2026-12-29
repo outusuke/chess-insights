@@ -24,8 +24,13 @@ export function timing(all, side, inc, initial) {
 }
 
 // Lichess clocks don't run on a player's first move, so it takes no time
-function lichessTiming(all, side, inc, initial) {
+function lichessTiming(all, side, inc, initial, ending) {
   const t = timing(all, side, inc, initial);
+  // a move that ends the game gets no increment
+  if (ending != null && ending % 2 === side) {
+    const i = Math.floor(ending / 2);
+    if (i < t.spent.length) t.spent[i] = Math.max(0, t.spent[i] - inc);
+  }
   if (t.spent.length) t.spent[0] = 0;
   return t;
 }
@@ -38,6 +43,7 @@ export function fromLichess(g, user) {
   const me = g.players[side ? 'black' : 'white'];
   const opp = g.players[side ? 'white' : 'black'];
   const clocks = (g.clocks || []).map(c => c / 100);
+  const ending = ['mate', 'stalemate', 'variantEnd'].includes(g.status) ? (g.moves || '').split(' ').length - 1 : null;
   return {
     id: 'li:' + g.id, site: 'Lichess', date: g.createdAt, speed: g.speed, rated: g.rated,
     color: side ? 'black' : 'white',
@@ -50,8 +56,8 @@ export function fromLichess(g, user) {
     sans: g.moves || '',
     evals: g.analysis?.map(a => a.eval ?? (a.mate > 0 ? 10000 : -10000)) ?? null,
     initial: g.clock?.initial ?? null,
-    ...(g.clock ? lichessTiming(clocks, side, g.clock.increment, g.clock.initial) : {}),
-    ...opponentTiming(g.clock && lichessTiming(clocks, 1 - side, g.clock.increment, g.clock.initial)),
+    ...(g.clock ? lichessTiming(clocks, side, g.clock.increment, g.clock.initial, ending) : {}),
+    ...opponentTiming(g.clock && lichessTiming(clocks, 1 - side, g.clock.increment, g.clock.initial, ending)),
   };
 }
 

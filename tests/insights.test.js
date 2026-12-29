@@ -56,6 +56,14 @@ test('the first move of a Lichess game takes no time', () => {
   assert.deepEqual([g.spent, g.oppSpent], [[0, 3], [0, 3]]);
 });
 
+test('the move that ends a Lichess game gets no increment', () => {
+  const g = fromLichess({
+    status: 'mate', moves: 'f3 e5 g4 Qh4#', players: { white: { user: { name: 'me' } }, black: {} },
+    clocks: [18000, 18000, 17900, 17900], clock: { initial: 180, increment: 2 },
+  }, 'me');
+  assert.deepEqual([g.spent, g.oppSpent], [[0, 3], [0, 1]]);
+});
+
 test('averages skip games without the metric', () => {
   const [row] = aggregate([li, cc], 'Time control', 'Accuracy');
   assert.deepEqual([row.games, row.n, row.value], [2, 1, 80]);
