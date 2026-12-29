@@ -5,6 +5,7 @@ import { derive } from '../src/moves.js';
 import { aggregate } from '../src/stats.js';
 import { report } from '../src/tutor.js';
 import { results } from '../src/export.js';
+import { lichess } from '../src/import.js';
 
 const li = derive(fromLichess({
   id: 'a', createdAt: 0, speed: 'blitz', rated: true, status: 'mate', winner: 'black',
@@ -117,4 +118,11 @@ test('both sites share ending names', () => {
   const games = [{ site: 'Lichess', end: 'mate' }, { site: 'Chess.com', end: 'checkmated' }, { site: 'Lichess', end: 'timeout' }];
   const rows = aggregate(games, 'Game ending', 'Result');
   assert.deepEqual(rows.map(r => [r.key, r.games]), [['Checkmate', 2], ['Abandoned', 1]]);
+});
+
+test('unfinished Lichess games are reported, not imported', async t => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('{"status":"started","createdAt":5}\n'));
+  const games = [], ongoing = [];
+  await lichess('me', 0, g => games.push(g), d => ongoing.push(d));
+  assert.deepEqual([games, ongoing], [[], [5]]);
 });

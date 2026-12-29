@@ -245,20 +245,24 @@ async function refresh() {
 
 async function importFrom(source, user) {
   const key = `${source}:${user.toLowerCase()}`;
-  const known = new Map(((await store.load(key)) || []).map(g => [g.id, g]));
+  const saved = (await store.load(key)) || [];
+  const known = new Map(saved.map(g => [g.id, g]));
   // games saved by an older version trigger one full re-import
   const stale = [...known.values()].some(g => g.variant == null || g.site === 'Chess.com' && g.url == null || g.oppClocks === undefined);
-  const since = stale ? 0 : [...known.values()].reduce((m, g) => Math.max(m, g.date), 0);
-  let count = 0;
+  const since = stale ? 0 : saved.resume ?? [...known.values()].reduce((m, g) => Math.max(m, g.date), 0);
+  let count = 0, last = since, ongoing;
+  // IndexedDB keeps extra properties on arrays
+  const keep = resume => store.save(key, Object.assign([...known.values()], { resume }));
   try {
     await sources[source](user, since, g => {
+      last = g.date;
       g.evals ??= known.get(g.id)?.evals ?? null;
       try { known.set(g.id, derive(g)); } catch { return; }
       if (++count % 100 === 0) $('status').textContent = `${source}: ${count} games`;
-    });
+    }, date => { ongoing ??= date; });
   } catch (e) {
     // games arrive oldest first, so the next import resumes where this one stopped
-    await store.save(key, [...known.values()]);
+    await keep(ongoing ?? last);
     throw e;
   }
   // anything not sent again must not force another full import
@@ -267,7 +271,8 @@ async function importFrom(source, user) {
     if (g.oppClocks === undefined) g.oppClocks = null;
     if (g.site === 'Chess.com') g.url ??= '';
   }
-  await store.save(key, [...known.values()]);
+  // Lichess filters by start time, so go back to the oldest unfinished game
+  await keep(ongoing);
 }
 
 // all three write to the store, so they can't overlap

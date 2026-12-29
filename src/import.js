@@ -8,11 +8,11 @@ async function get(url, headers) {
   return res;
 }
 
-export async function lichess(user, since, onGame) {
+export async function lichess(user, since, onGame, onOngoing) {
   const q = new URLSearchParams({
     perfType: 'ultraBullet,bullet,blitz,rapid,classical,correspondence,chess960,crazyhouse,antichess,atomic,horde,kingOfTheHill,racingKings,threeCheck',
     clocks: true, opening: true, accuracy: true, moves: true, evals: true,
-    sort: 'dateAsc',
+    sort: 'dateAsc', ongoing: true,
   });
   if (since) q.set('since', since);
   const res = await get(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?${q}`, { Accept: 'application/x-ndjson' });
@@ -23,7 +23,13 @@ export async function lichess(user, since, onGame) {
     const lines = (rest + (value || '')).split('\n');
     rest = done ? '' : lines.pop();
     for (const line of lines) {
-      const game = line.trim() && fromLichess(JSON.parse(line), user);
+      if (!line.trim()) continue;
+      const raw = JSON.parse(line);
+      if (raw.status === 'created' || raw.status === 'started') {
+        onOngoing(raw.createdAt);
+        continue;
+      }
+      const game = fromLichess(raw, user);
       if (game) onGame(game);
     }
     if (done) return;
