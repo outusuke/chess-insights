@@ -3,6 +3,7 @@ import * as store from './store.js';
 import { DIMENSIONS, METRICS, STACKED, aggregate } from './stats.js';
 import { derive, positions } from './moves.js';
 import { report } from './tutor.js';
+import { results } from './export.js';
 
 const $ = id => document.getElementById(id);
 const COLORS = { win: '#629924', draw: '#8a8f99', loss: '#cc3333' };
@@ -65,6 +66,8 @@ function renderTutor(shown) {
   if (!shown.length) $('tutor').append(node('p', 'muted', 'No games for these filters.'));
 }
 
+let visibleGames = [];
+
 const overall = (list, metric) => aggregate(list, () => 'All', metric)[0];
 const format = (v, metric) => v.toFixed(metric === 'Time variance' ? 2 : 1);
 
@@ -120,6 +123,7 @@ function render() {
     && (!$('speed').value || g.speed === $('speed').value)
     && (!$('color').value || g.color === $('color').value)
     && (!$('rated').checked || g.rated));
+  visibleGames = shown;
   $('summary').textContent = games.length ? `${shown.length} of ${games.length} games` : '';
   const tutor = tab === 'tutor';
   $('tutor').hidden = !tutor;
@@ -280,6 +284,30 @@ $('import').onsubmit = async e => {
   await refresh();
   $('status').textContent = errors.join('; ') || 'Import finished';
   $('go').disabled = false;
+};
+
+$('export').onclick = async () => {
+  const filters = {
+    site: $('site').value || 'all',
+    speed: $('speed').value || 'all',
+    color: $('color').value || 'all',
+    days: $('period').value || 'all',
+    ratedOnly: $('rated').checked,
+  };
+  const data = JSON.stringify(results(visibleGames, $('metric').value, $('dimension').value, filters), null, 2);
+  try {
+    if (window.__TAURI__) {
+      $('status').textContent = `Saved to ${await window.__TAURI__.core.invoke('save_export', { data })}`;
+    } else {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+      link.download = 'chess-insights.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+  } catch (err) {
+    $('status').textContent = `Export failed: ${err.message || err}`;
+  }
 };
 
 let stop = false;

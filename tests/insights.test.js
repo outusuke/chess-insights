@@ -4,6 +4,7 @@ import { family, timing, fromLichess, fromChesscom } from '../src/games.js';
 import { derive } from '../src/moves.js';
 import { aggregate } from '../src/stats.js';
 import { report } from '../src/tutor.js';
+import { results } from '../src/export.js';
 
 const li = derive(fromLichess({
   id: 'a', createdAt: 0, speed: 'blitz', rated: true, status: 'mate', winner: 'black',
@@ -96,4 +97,10 @@ test('tutor handles games saved without win chances', () => {
   });
   const conversion = report(games)[0].rows.find(r => r.name === 'Conversion');
   assert.equal(conversion.mine, 100);
+});
+
+test('exports results without the games', () => {
+  const out = results([li], 'Result', 'Color', {});
+  assert.deepEqual(out.insights.rows, [{ key: 'black', games: 1, counts: { win: 1 } }]);
+  assert.equal(out.tutor[0].speed, li.speed);
 });
