@@ -13,7 +13,18 @@ export const variation = (name = '') => name.replace(/['’:,]/g, '').trim() || 
 const DRAWS = ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'];
 
 // Chess.com names come from URL slugs, which lose hyphens and accents
-export const plainName = name => name?.normalize('NFD').replace(/\p{M}/gu, '').replace(/-/g, ' ');
+// Chess.com's names on the left, Lichess's on the right
+const ALIASES = {
+  'Alekhines Defense': 'Alekhine Defense', 'Birds Opening': 'Bird Opening', 'Owens Defense': 'Owen Defense',
+  'Van t Kruijs Opening': 'Vant Kruijs Opening', 'Nimzowitsch Larsen Attack': 'Nimzo Larsen Attack',
+  'Kings Pawn Opening': 'Kings Pawn Game', 'Queens Pawn Opening': 'Queens Pawn Game',
+  'Giuoco Piano Game': 'Italian Game', 'Ruy Lopez Opening': 'Ruy Lopez', Undefined: 'Unknown',
+};
+export const plainName = name => {
+  // family() keeps "Ruy Lopez: Berlin Defense" whole
+  const plain = name?.normalize('NFD').replace(/\p{M}/gu, '').replace(/-/g, ' ').replace(/:.*/, '');
+  return ALIASES[plain] ?? plain;
+};
 
 export function family(name = '') {
   const clean = name.replace(/['’]/g, '');

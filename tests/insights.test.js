@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { family, timing, fromLichess, fromChesscom } from '../src/games.js';
+import { family, timing, plainName, fromLichess, fromChesscom } from '../src/games.js';
 import { derive } from '../src/moves.js';
 import { aggregate } from '../src/stats.js';
 import { report } from '../src/tutor.js';
@@ -177,4 +177,13 @@ test('unfinished Lichess games are reported, not imported', async t => {
   const games = [], ongoing = [];
   await lichess('me', 0, g => games.push(g), d => ongoing.push(d));
   assert.deepEqual([games, ongoing], [[], [5]]);
+});
+
+test('lists one opening under one name', () => {
+  for (const [a, b] of [
+    ['Alekhines Defense', 'Alekhine Defense'], ['Birds Opening', 'Bird Opening'], ['Owens Defense', 'Owen Defense'],
+    ['Van t Kruijs Opening', 'Vant Kruijs Opening'], ['Nimzowitsch-Larsen Attack', 'Nimzo-Larsen Attack'],
+    ['Kings Pawn Opening', 'Kings Pawn Game'], ['Queens Pawn Opening', 'Queens Pawn Game'], ['Giuoco Piano Game', 'Italian Game'],
+    ['Ruy Lopez Opening', 'Ruy Lopez'], ['Ruy Lopez: Berlin Defense', 'Ruy Lopez'], ['Undefined', 'Unknown'],
+  ]) assert.equal(plainName(a), plainName(b));
 });
