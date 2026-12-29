@@ -97,3 +97,39 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running Chess Insights");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::white_score;
+
+    #[test]
+    fn reads_centipawns_from_whites_side() {
+        let line = "info depth 12 seldepth 18 multipv 1 score cp 35 nodes 50000 pv e2e4";
+        assert_eq!(white_score(line, false), Some(35));
+        assert_eq!(white_score(line, true), Some(-35));
+        assert_eq!(white_score("info depth 9 score cp -120 nodes 900", true), Some(120));
+    }
+
+    #[test]
+    fn caps_mate_scores() {
+        assert_eq!(white_score("info depth 20 score mate 3 pv d1h5", false), Some(10000));
+        assert_eq!(white_score("info depth 20 score mate 3 pv d1h5", true), Some(-10000));
+        assert_eq!(white_score("info depth 20 score mate -2 pv g8h8", false), Some(-10000));
+        // "mate 0" means the side to move is already checkmated
+        assert_eq!(white_score("info depth 0 score mate 0", false), Some(-10000));
+        assert_eq!(white_score("info depth 0 score mate 0", true), Some(10000));
+    }
+
+    #[test]
+    fn keeps_the_score_of_bound_lines() {
+        assert_eq!(white_score("info depth 14 score cp 50 lowerbound nodes 1", false), Some(50));
+    }
+
+    #[test]
+    fn ignores_lines_without_a_score() {
+        assert_eq!(white_score("info depth 10 currmove e2e4 currmovenumber 1", false), None);
+        assert_eq!(white_score("bestmove e2e4 ponder e7e5", false), None);
+        assert_eq!(white_score("info score cp", false), None);
+        assert_eq!(white_score("info score cp abc", false), None);
+    }
+}
