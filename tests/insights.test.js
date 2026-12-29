@@ -121,6 +121,15 @@ test('leaving a Lichess game is not a loss on time', () => {
   assert.deepEqual([lostOnTime('Lichess'), lostOnTime('Chess.com')], [0, 100]);
 });
 
+test('Chess.com games are dated by when they started', () => {
+  const g = fromChesscom({
+    rules: 'chess', time_class: 'daily', time_control: '1/86400', end_time: 1700000000,
+    pgn: '[UTCDate "2023.11.01"]\n[UTCTime "09:30:00"]\n\n1. e4 e5 *',
+    white: { username: 'me', result: 'win' }, black: { username: 'you', result: 'resigned' },
+  }, 'me');
+  assert.equal(g.date, Date.UTC(2023, 10, 1, 9, 30));
+});
+
 test('both sites share ending names', () => {
   const games = [{ site: 'Lichess', end: 'mate' }, { site: 'Chess.com', end: 'checkmated' }, { site: 'Lichess', end: 'timeout' }];
   const rows = aggregate(games, 'Game ending', 'Result');
