@@ -104,3 +104,11 @@ test('exports results without the games', () => {
   assert.deepEqual(out.insights.rows, [{ key: 'black', games: 1, counts: { win: 1 } }]);
   assert.equal(out.tutor[0].speed, li.speed);
 });
+
+test('game metrics work when grouped by move', () => {
+  const g = derive({ ...li, sans: 'e4 e5 Qh5 Nc6', evals: [30, 30, -600, -600], oppRating: 1500 });
+  const value = metric => aggregate([g, g], 'Game phase', metric)[0].value;
+  assert.equal(value('Opponent rating'), 1500);
+  assert.equal(value('Moves per game'), g.moves);
+  assert.equal(value('Blunders per game'), g.blunders);
+});

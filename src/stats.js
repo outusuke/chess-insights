@@ -54,7 +54,7 @@ export const METRICS = {
   'Time variance': ['variance', true],
   Accuracy: ['accuracy', false, 'accuracy'],
   'Centipawn loss': ['acpl', false, 'cpl'],
-  'Blunders per game': ['blunders'],
+  'Blunders per game': ['blunders', false, 'blunder'],
   'Tactical awareness %': ['awareness', true],
   'Luck %': ['luck', true],
   'Seconds per move': ['time', true],
@@ -87,7 +87,8 @@ function valueOf(metric, g, m) {
   if (field === 'performance') return g.oppRating == null ? null : g.oppRating + { win: 500, draw: 0, loss: -500 }[g.result];
   const [, always, moveField = field] = METRICS[metric];
   if (always) return m[field];
-  return m ? m[moveField] : g[field];
+  // some metrics only exist per game, even when grouped by move
+  return m && moveField in m ? m[moveField] : g[field];
 }
 
 export function aggregate(games, dimension, metric) {
@@ -117,7 +118,12 @@ export function aggregate(games, dimension, metric) {
       }
       if (METRICS[metric] && (first || m && (METRICS[metric][1] || METRICS[metric][2]))) {
         const v = valueOf(metric, g, m);
-        if (v != null) { r.sum += v; r.n++; }
+        if (v != null) {
+          r.sum += v;
+          // blunders add up over a game's moves, so average them by game
+          if (metric !== 'Blunders per game' || r.last !== g) r.n++;
+          r.last = g;
+        }
       }
     }
   }
