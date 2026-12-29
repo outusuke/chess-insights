@@ -31,7 +31,10 @@ export function derive(game) {
   const side = game.color[0];
   const replay = REPLAYABLE.includes(game.variant ?? 'Standard');
   const history = replay ? positions(game.sans) : [];
-  const evals = game.evals || [];
+  const evals = [...(game.evals || [])];
+  // older Lichess analyses have no eval for the mating position
+  const last = history.at(-1);
+  if (last?.san.endsWith('#') && evals.length === history.length - 1) evals.push(last.color === 'w' ? 10000 : -10000);
   const castle = { w: 'No castling', b: 'No castling' };
   let queens = 2, material = 0, queenTrade = false, own = 0;
   const moves = [];

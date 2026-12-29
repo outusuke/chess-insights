@@ -38,6 +38,11 @@ test('derives per-move stats from evals', () => {
   assert.deepEqual([g.moves, g.m[0].piece, g.m[0].phase, g.m[1].awareness], [2, 'Pawn', 'Opening', 100]);
 });
 
+test('scores the mating move when its eval is missing', () => {
+  const g = derive({ ...li, evals: [-60, -50, -900] });
+  assert.deepEqual([g.m.length, g.m[1].cpl, g.m[1].accuracy > 99], [2, 0, true]);
+});
+
 test('move dimensions count each game once for game metrics', () => {
   const [row] = aggregate([derive({ ...li, sans: 'e4 e5 d4 d5' })], 'Piece moved', 'Result');
   assert.equal(row.games, 1);
