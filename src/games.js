@@ -27,7 +27,9 @@ export function timing(all, side, inc, initial) {
 }
 
 // Lichess clocks don't run on a player's first move, so it takes no time
-function lichessTiming(all, side, inc, initial, ending) {
+function lichessTiming(all, side, { initial, increment }, arena, ending) {
+  // the games export doesn't flag berserk, but a berserked clock starts at half
+  const inc = arena && all[side] <= initial / 2 + 1 ? 0 : increment;
   const t = timing(all, side, inc, initial);
   // a move that ends the game gets no increment
   if (ending != null && ending % 2 === side) {
@@ -59,8 +61,8 @@ export function fromLichess(g, user) {
     sans: g.moves || '',
     evals: g.analysis?.map(a => a.eval ?? (a.mate > 0 ? 10000 : -10000)) ?? null,
     initial: g.clock?.initial ?? null,
-    ...(g.clock ? lichessTiming(clocks, side, g.clock.increment, g.clock.initial, ending) : {}),
-    ...opponentTiming(g.clock && lichessTiming(clocks, 1 - side, g.clock.increment, g.clock.initial, ending)),
+    ...(g.clock ? lichessTiming(clocks, side, g.clock, g.source === 'arena', ending) : {}),
+    ...opponentTiming(g.clock && lichessTiming(clocks, 1 - side, g.clock, g.source === 'arena', ending)),
   };
 }
 

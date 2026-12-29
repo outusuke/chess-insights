@@ -63,6 +63,14 @@ test('the first move of a Lichess game takes no time', () => {
   assert.deepEqual([g.spent, g.oppSpent], [[0, 3], [0, 3]]);
 });
 
+test('a berserked player gets no increment', () => {
+  const g = fromLichess({
+    source: 'arena', players: { white: { user: { name: 'me' } }, black: {} },
+    clocks: [9003, 18003, 8703, 17803], clock: { initial: 180, increment: 2 },
+  }, 'me');
+  assert.deepEqual([g.spent, g.oppSpent], [[0, 3], [0, 4]]);
+});
+
 test('the move that ends a Lichess game gets no increment', () => {
   const g = fromLichess({
     status: 'mate', moves: 'f3 e5 g4 Qh4#', players: { white: { user: { name: 'me' } }, black: {} },
