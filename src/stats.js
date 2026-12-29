@@ -3,6 +3,22 @@ import { CPL_LABELS } from './moves.js';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const pad = n => String(n).padStart(2, '0');
 
+// Lichess and Chess.com name the same endings differently
+const ENDINGS = {
+  mate: 'Checkmate', checkmated: 'Checkmate', resign: 'Resignation', resigned: 'Resignation',
+  outoftime: 'Out of time', timeout: 'Out of time', stalemate: 'Stalemate', draw: 'Draw', agreed: 'Draw by agreement',
+  repetition: 'Repetition', insufficient: 'Insufficient material', '50move': '50-move rule',
+  timevsinsufficient: 'Time vs insufficient material', abandoned: 'Abandoned',
+  variantEnd: 'Variant win', kingofthehill: 'Variant win', threecheck: 'Variant win',
+};
+
+function ending(g) {
+  // on Lichess "timeout" means a player left the game
+  if (g.site === 'Lichess' && g.end === 'timeout') return 'Abandoned';
+  if (g.result === 'draw' && g.end === 'outoftime') return ENDINGS.timevsinsufficient;
+  return ENDINGS[g.end] ?? g.end;
+}
+
 export const DIMENSIONS = {
   'Time control': g => g.speed,
   Color: g => g.color,
@@ -21,7 +37,7 @@ export const DIMENSIONS = {
   Hour: g => pad(new Date(g.date).getHours()) + ':00',
   Month: g => `${new Date(g.date).getFullYear()}-${pad(new Date(g.date).getMonth() + 1)}`,
   'Game length': g => g.moves <= 20 ? '1-20' : g.moves <= 40 ? '21-40' : g.moves <= 60 ? '41-60' : '61+',
-  'Game ending': g => g.end,
+  'Game ending': ending,
   Rated: g => g.rated ? 'rated' : 'casual',
   'My castling': g => g.myCastle,
   'Opponent castling': g => g.oppCastle,
@@ -39,7 +55,7 @@ const byName = (a, b) => a.localeCompare(b);
 const OUTCOMES = ['win', 'draw', 'loss'];
 export const STACKED = {
   Result: { value: g => g.result, order: (a, b) => OUTCOMES.indexOf(a) - OUTCOMES.indexOf(b) },
-  Termination: { value: g => g.end, order: byName },
+  Termination: { value: ending, order: byName },
   'CPL buckets': { value: (g, m) => m.cplRange, order: (a, b) => CPL_LABELS.indexOf(a) - CPL_LABELS.indexOf(b), perMove: true },
   'Piece moved': { value: (g, m) => m.piece, order: byName, perMove: true },
 };

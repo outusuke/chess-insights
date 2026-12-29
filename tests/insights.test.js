@@ -112,3 +112,9 @@ test('game metrics work when grouped by move', () => {
   assert.equal(value('Moves per game'), g.moves);
   assert.equal(value('Blunders per game'), g.blunders);
 });
+
+test('both sites share ending names', () => {
+  const games = [{ site: 'Lichess', end: 'mate' }, { site: 'Chess.com', end: 'checkmated' }, { site: 'Lichess', end: 'timeout' }];
+  const rows = aggregate(games, 'Game ending', 'Result');
+  assert.deepEqual(rows.map(r => [r.key, r.games]), [['Checkmate', 2], ['Abandoned', 1]]);
+});
