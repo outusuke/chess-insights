@@ -136,6 +136,8 @@ function render() {
   const keys = stack ? [...new Set(rows.flatMap(r => Object.keys(r.parts)))].sort(stack.order) : [];
   const color = k => COLORS[k] || `hsl(${keys.indexOf(k) * 360 / keys.length} 45% 45%)`;
   const mean = stack || metric === 'Number of moves' ? null : overall(shown, metric)?.value;
+  // bars show size only, so the line can't be compared with values of the other sign
+  const marked = mean != null && rows.every(r => (r.value ?? 0) * mean >= 0);
   // only unordered lists, sorted by game count, are cut short
   const long = rows.length > LIMIT && ['Opening', 'Opening variation', 'Game ending'].includes($('dimension').value);
   const visible = long && !showAll ? rows.slice(0, LIMIT) : rows;
@@ -145,7 +147,7 @@ function render() {
   $('more').textContent = showAll ? 'Show fewer' : `Show all ${rows.length}`;
   $('note').textContent = [
     visible.length ? 'Select a row to see its games.' : '',
-    mean == null ? '' : `The white line marks your average: ${format(mean, metric)}.`,
+    mean == null ? '' : `${marked ? 'The white line marks your' : 'Your'} average: ${format(mean, metric)}.`,
     visible.some(r => r.games < 5) ? 'Faded rows have under 5 games.' : '',
   ].join(' ').trim();
   for (const button of $('presets').children) {
@@ -166,7 +168,7 @@ function render() {
       const fillBar = node('i', r.value < 0 ? 'value negative' : 'value');
       fillBar.style.width = `${100 * Math.abs(r.value || 0) / max}%`;
       bar.append(fillBar);
-      if (mean != null) {
+      if (marked) {
         const mark = node('b', '');
         mark.style.left = `${Math.min(100, 100 * Math.abs(mean) / max)}%`;
         bar.append(mark);
