@@ -296,7 +296,7 @@ $('import').onsubmit = async e => {
     $('status').textContent = `${source}: importing…`;
     try { await importFrom(source, user); } catch (err) { errors.push(`${source}: ${err.message}`); }
   }
-  await refresh();
+  try { await refresh(); } catch (err) { errors.push(err.message); }
   $('status').textContent = errors.join('; ') || 'Import finished';
   setBusy(false);
 };
@@ -377,7 +377,7 @@ $('analyse').onclick = async () => {
   } catch (e) {
     $('status').textContent = String(e);
   }
-  await refresh();
+  await refresh().catch(e => { $('status').textContent = String(e); });
   $('stop').hidden = true;
   setBusy(false);
 };
