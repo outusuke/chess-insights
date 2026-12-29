@@ -282,6 +282,10 @@ const setBusy = busy => {
 
 $('import').onsubmit = async e => {
   e.preventDefault();
+  if (!$('lichess').value.trim() && !$('chesscom').value.trim()) {
+    $('status').textContent = 'Enter a Lichess or Chess.com username';
+    return;
+  }
   setBusy(true);
   const errors = [];
   for (const source of ['lichess', 'chesscom']) {
