@@ -257,8 +257,7 @@ async function importFrom(source, user) {
       if (++count % 100 === 0) $('status').textContent = `${source}: ${count} games`;
     });
   } catch (e) {
-    // lichess sends newest first, so saving a partial run would hide the older games from the next import
-    if (source === 'lichess') throw e;
+    // games arrive oldest first, so the next import resumes where this one stopped
     await store.save(key, [...known.values()]);
     throw e;
   }
