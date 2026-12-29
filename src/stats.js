@@ -1,4 +1,5 @@
 import { CPL_LABELS } from './moves.js';
+import { plainName } from './games.js';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const pad = n => String(n).padStart(2, '0');
@@ -22,8 +23,8 @@ function ending(g) {
 export const DIMENSIONS = {
   'Time control': g => g.speed,
   Color: g => g.color,
-  Opening: g => g.opening,
-  'Opening variation': g => g.variation,
+  Opening: g => plainName(g.opening),
+  'Opening variation': g => plainName(g.variation),
   Result: g => g.result,
   Variant: g => g.variant,
   'Game source': g => g.source,

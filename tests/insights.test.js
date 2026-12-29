@@ -25,6 +25,13 @@ test('normalises both sites', () => {
   assert.deepEqual([cc.color, cc.result, cc.moveTime, cc.opening], ['white', 'draw', 2, 'Sicilian Defense']);
 });
 
+test('saved hyphenated and accented openings group with Chess.com ones', () => {
+  const games = ['Caro-Kann Defense', 'Caro Kann Defense', 'Grünfeld Defense', 'Grunfeld Defense']
+    .map(opening => ({ opening, result: 'win', m: [] }));
+  assert.deepEqual(aggregate(games, 'Opening', 'Result').map(r => [r.key, r.games]),
+    [['Caro Kann Defense', 2], ['Grunfeld Defense', 2]]);
+});
+
 test('opening names match across sites', () => {
   assert.equal(family("King's Indian Defense: Classical"), family('Kings Indian Defense Orthodox'));
 });

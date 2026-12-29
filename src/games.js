@@ -12,6 +12,9 @@ export const variation = (name = '') => name.replace(/['’:,]/g, '').trim() || 
 
 const DRAWS = ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'];
 
+// Chess.com names come from URL slugs, which lose hyphens and accents
+export const plainName = name => name?.normalize('NFD').replace(/\p{M}/gu, '').replace(/-/g, ' ');
+
 export function family(name = '') {
   const clean = name.replace(/['’]/g, '');
   const m = clean.match(/^.*?\b(Defense|Game|Opening|Gambit|Attack|System)\b/);

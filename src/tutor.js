@@ -1,4 +1,5 @@
 import { derive } from './moves.js';
+import { plainName } from './games.js';
 
 const OPPOSITE = { win: 'loss', loss: 'win', draw: 'draw' };
 const TIMEOUTS = ['outoftime', 'timeout'];
@@ -74,7 +75,7 @@ function compare(name, games, others, match = () => true, hint) {
 function breakdowns(games, others) {
   const openings = new Map();
   games.forEach((g, i) => {
-    const key = `${g.opening} (${g.color})`;
+    const key = `${plainName(g.opening)} (${g.color})`;
     openings.set(key, [...(openings.get(key) || []), i]);
   });
   const score = list => Math.round(100 * list.reduce((sum, i) => sum + { win: 1, draw: 0.5, loss: 0 }[games[i].result], 0) / list.length);
