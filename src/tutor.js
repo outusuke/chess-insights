@@ -38,7 +38,9 @@ const METRICS = [
     values: g => g.m.some(m => m.win < 33.3 && m.imbalance < -1) ? [g.result === 'loss' ? 0 : 100] : [] },
   { name: 'Clock used in losses', hint: 'more means time was not wasted',
     values: clockUsed },
-  { name: 'Lost on time', lower: true, values: g => [g.result === 'loss' && TIMEOUTS.includes(g.end) ? 100 : 0] },
+  // on Lichess "timeout" means the player left, not that the clock ran out
+  { name: 'Lost on time', lower: true,
+    values: g => [g.result === 'loss' && TIMEOUTS.includes(g.end) && !(g.site === 'Lichess' && g.end === 'timeout') ? 100 : 0] },
 ];
 
 function measure(games, metric) {

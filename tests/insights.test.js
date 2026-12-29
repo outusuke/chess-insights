@@ -114,6 +114,13 @@ test('game metrics work when grouped by move', () => {
   assert.equal(value('Blunders per game'), g.blunders);
 });
 
+test('leaving a Lichess game is not a loss on time', () => {
+  const lostOnTime = site => report(Array.from({ length: 5 }, () => derive({
+    site, color: 'white', result: 'loss', end: 'timeout', speed: 'blitz', sans: 'e4 e5',
+  })))[0].rows.find(r => r.name === 'Lost on time').mine;
+  assert.deepEqual([lostOnTime('Lichess'), lostOnTime('Chess.com')], [0, 100]);
+});
+
 test('both sites share ending names', () => {
   const games = [{ site: 'Lichess', end: 'mate' }, { site: 'Chess.com', end: 'checkmated' }, { site: 'Lichess', end: 'timeout' }];
   const rows = aggregate(games, 'Game ending', 'Result');
