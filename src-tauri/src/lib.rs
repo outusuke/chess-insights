@@ -77,11 +77,14 @@ fn evaluate(app: AppHandle, fens: Vec<String>, nodes: u32) -> Result<Vec<i32>, S
 #[tauri::command(async)]
 fn save_export(app: AppHandle, data: String) -> Result<String, String> {
     let stamp = std::time::UNIX_EPOCH.elapsed().map_err(|e| e.to_string())?.as_secs();
-    let path = app
+    // Linux has no download folder unless xdg-user-dirs has set one up
+    let dir = app
         .path()
         .download_dir()
-        .map_err(|e| e.to_string())?
-        .join(format!("chess-insights-{stamp}.json"));
+        .or_else(|_| app.path().home_dir().map(|home| home.join("Downloads")))
+        .map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("could not create {}: {e}", dir.display()))?;
+    let path = dir.join(format!("chess-insights-{stamp}.json"));
     std::fs::write(&path, data).map_err(|e| format!("could not write {}: {e}", path.display()))?;
     Ok(path.display().to_string())
 }
