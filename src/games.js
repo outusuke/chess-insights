@@ -54,7 +54,8 @@ function lichessTiming(all, side, { initial, increment }, arena, ending) {
 const opponentTiming = t => ({ oppClocks: t ? t.clocks : null, oppSpent: t ? t.spent : null });
 
 export function fromLichess(g, user) {
-  if (g.variant === 'fromPosition') return null;
+  // the export includes aborted games when ongoing ones are requested
+  if (g.variant === 'fromPosition' || g.status === 'aborted') return null;
   const side = g.players.white.user?.name.toLowerCase() === user.toLowerCase() ? 0 : 1;
   const me = g.players[side ? 'black' : 'white'];
   const opp = g.players[side ? 'white' : 'black'];

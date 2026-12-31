@@ -75,7 +75,7 @@ const format = (v, metric) => v.toFixed(metric === 'Time variance' ? 2 : 1);
 function headline(rows, metric) {
   const solid = rows.filter(r => r.games >= 5);
   const winRate = metric === 'Result';
-  if (solid.length < 2 || STACKED[metric] && !winRate) return '';
+  if (solid.length < 2 || STACKED[metric] && !winRate || winRate && $('dimension').value === 'Result') return '';
   const score = r => winRate ? (r.total ? 100 * (r.parts.win || 0) / r.total : null) : r.value;
   const ranked = solid.filter(r => score(r) != null).sort((a, b) => score(b) - score(a));
   if (ranked.length < 2 || score(ranked[0]) === score(ranked.at(-1))) return '';
@@ -131,7 +131,7 @@ function render() {
   if (tutor) return renderTutor(shown);
   const metric = $('metric').value;
   const rows = aggregate(shown, $('dimension').value, metric);
-  const max = Math.max(...rows.map(r => Math.abs(r.value || 0)), 1);
+  const max = Math.max(...rows.map(r => Math.abs(r.value || 0)), 0) || 1;
   const stack = STACKED[metric];
   const keys = stack ? [...new Set(rows.flatMap(r => Object.keys(r.parts)))].sort(stack.order) : [];
   const color = k => COLORS[k] || `hsl(${keys.indexOf(k) * 360 / keys.length} 45% 45%)`;
@@ -238,7 +238,8 @@ function gameList(list) {
 }
 
 async function refresh() {
-  games = (await store.loadAll()).flat();
+  // earlier versions saved aborted games as draws
+  games = (await store.loadAll()).flat().filter(g => g.end !== 'aborted');
   fill($('speed'), [...new Set(games.map(g => g.speed))], 'All speeds');
   $('report').hidden = !games.length;
   $('empty').hidden = !!games.length;
@@ -337,7 +338,7 @@ $('analyse').onclick = async () => {
     // the limit counts analysed games too, so repeat runs never drift into old ones
     const todo = [...lists]
       .flatMap(([key, list]) => list.map((g, i) => ({ key, i, g })))
-      .filter(({ g }) => g.sans && (g.variant ?? 'Standard') === 'Standard')
+      .filter(({ g }) => g.sans && g.end !== 'aborted' && (g.variant ?? 'Standard') === 'Standard')
       .sort((a, b) => b.g.date - a.g.date)
       .slice(0, +$('depth').value)
       .filter(({ g }) => !g.evals);

@@ -179,6 +179,10 @@ test('unfinished Lichess games are reported, not imported', async t => {
   assert.deepEqual([games, ongoing], [[], [5]]);
 });
 
+test('aborted Lichess games are skipped', () => {
+  assert.equal(fromLichess({ status: 'aborted', players: { white: { user: { name: 'me' } }, black: {} } }, 'me'), null);
+});
+
 test('lists one opening under one name', () => {
   for (const [a, b] of [
     ['Alekhines Defense', 'Alekhine Defense'], ['Birds Opening', 'Bird Opening'], ['Owens Defense', 'Owen Defense'],
