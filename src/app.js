@@ -362,10 +362,11 @@ $('analyse').onclick = async () => {
   try {
     const lists = new Map();
     for (const key of await store.keys()) lists.set(key, await store.load(key));
+    const shown = new Set(visibleGames.map(g => `${g.account} ${g.id}`));
     // the limit counts analysed games too, so repeat runs never drift into old ones
     const todo = [...lists]
       .flatMap(([key, list]) => list.map((g, i) => ({ key, i, g })))
-      .filter(({ g }) => g.sans && g.end !== 'aborted' && (g.variant ?? 'Standard') === 'Standard')
+      .filter(({ key, g }) => shown.has(`${key} ${g.id}`) && g.sans && (g.variant ?? 'Standard') === 'Standard')
       .sort((a, b) => b.g.date - a.g.date)
       .slice(0, +$('depth').value)
       .filter(({ g }) => !g.evals);
@@ -401,7 +402,8 @@ $('analyse').onclick = async () => {
     await saving;
     await flush();
     if (failure) throw failure;
-    $('status').textContent = stop ? 'Analysis paused' : 'Analysis finished';
+    const finished = todo.length ? 'Analysis finished' : 'Nothing new to analyse for these filters';
+    $('status').textContent = stop ? 'Analysis paused' : finished;
   } catch (e) {
     $('status').textContent = String(e);
   }
