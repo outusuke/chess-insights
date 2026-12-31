@@ -259,6 +259,7 @@ async function refresh() {
     .map(g => g.speed === 'daily' ? { ...g, speed: 'correspondence' } : g);
   // a username with no games can still have a saved entry
   const played = accounts.filter((_, i) => lists[i].length);
+  $('clear').hidden = !games.length;
   fill($('account'), played, 'All accounts', accountName);
   $('account').hidden = played.length < 2;
   fill($('speed'), [...new Set(games.map(g => g.speed))], 'All speeds');

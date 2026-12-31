@@ -11,7 +11,8 @@ h1 { font-size: 22px; margin: 4px 0 16px; }
 summary { cursor: pointer; font-weight: 600; }
 form, .question, .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 form { margin-top: 12px; }
-.spacer { flex: 1; }
+.spacer { flex-basis: 100%; border-top: 1px solid var(--border); margin: 4px 0; }
+#clear { margin-left: auto; }
 input, select, button { font: inherit; color: inherit; background: var(--field); border: 1px solid var(--control); border-radius: 6px; padding: 7px 10px; min-height: 36px; }
 input[type=checkbox] { min-height: 0; accent-color: var(--accent); }
 button, select { cursor: pointer; }
@@ -41,7 +42,6 @@ button:disabled { opacity: .5; cursor: default; }
 @media (max-width: 600px) {
   .row { grid-template-columns: 1fr auto; }
   .bar { grid-column: 1 / -1; grid-row: 2; }
-  .spacer { display: none; }
   form label, form input { width: 100%; }
 }
 #tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
@@ -109,4 +109,12 @@ progress { width: 100%; height: 8px; accent-color: var(--accent); }
   .chips select { flex: 1 1 40%; }
   .question label { display: flex; align-items: center; gap: 8px; width: 100%; }
   .question select { flex: 1; min-width: 0; }
+}
+@media (max-width: 600px) {
+  #tutor table, #tutor thead, #tutor tbody { display: block; }
+  #tutor tr { display: grid; grid-template-columns: 1fr 1fr 1.4fr; border-top: 1px solid var(--border); padding: 6px 0; }
+  #tutor th, #tutor td { border: 0; padding: 2px 0; text-align: left; }
+  #tutor tbody th { grid-column: 1 / -1; font-weight: 600; }
+  #tutor th small { font-weight: normal; }
+  #tutor thead th:first-child { display: none; }
 }
