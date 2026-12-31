@@ -105,7 +105,7 @@ export function report(games) {
       groups: deep.length ? breakdowns(...sides.deep) : [],
       rows: METRICS.map(metric => {
         const [mine, theirs] = sides[metric.analysis ? 'deep' : 'all'].map(side => measure(side, metric));
-        return { name: metric.name, hint: metric.hint, mine: mine.value, theirs: theirs.value, verdict: judge(mine, theirs, metric.lower) };
+        return { name: metric.name, hint: metric.hint, analysis: metric.analysis, mine: mine.value, theirs: theirs.value, verdict: judge(mine, theirs, metric.lower) };
       }),
     };
   });

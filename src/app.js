@@ -56,12 +56,17 @@ function focus(sections) {
 }
 
 function renderTutor(shown) {
-  const intro = node('p', 'muted', 'You compared with your opponents in the same games. Position metrics need analysed games.');
-  if (shown.some(g => g.oppClocks === undefined)) intro.textContent += ' Press Import once to add your opponents\' clock times.';
   const sections = report(shown);
+  const intro = node('p', 'muted', 'You compared with your opponents in the same games.');
+  if (sections.some(s => !s.analysed)) {
+    intro.textContent += window.__TAURI__
+      ? ' Press Analyse with Stockfish to add accuracy, tactics, conversion and resourcefulness.'
+      : ' Accuracy, tactics, conversion and resourcefulness need analysed games.';
+  }
+  if (shown.some(g => g.oppClocks === undefined)) intro.textContent += ' Press Import once to add your opponents\' clock times.';
   $('tutor').replaceChildren(intro, ...focus(sections), ...sections.map(section => {
     const card = node('section', 'card');
-    card.append(node('h2', '', section.speed), node('p', 'muted', `${section.games} games, ${section.analysed} analysed`), tutorTable(section.rows));
+    card.append(node('h2', '', section.speed), node('p', 'muted', `${section.games} games, ${section.analysed} analysed`), tutorTable(section.rows.filter(r => section.analysed || !r.analysis)));
     for (const group of section.groups) {
       const details = node('details', '');
       details.append(node('summary', '', group.title), tutorTable(group.rows));
@@ -149,13 +154,14 @@ function render() {
   const max = Math.max(...rows.map(r => Math.abs(r.value || 0)), 0) || 1;
   const stack = STACKED[metric];
   const keys = stack ? [...new Set(rows.flatMap(r => Object.keys(r.parts)))].sort(stack.order) : [];
-  const color = k => COLORS[k] || `hsl(${keys.indexOf(k) * 360 / keys.length} 45% 45%)`;
+  const color = k => COLORS[k] || `hsl(${keys.indexOf(k) * 360 / keys.length} 45% 32%)`;
   const mean = stack || metric === 'Number of moves' ? null : overall(shown, metric)?.value;
   // bars show size only, so the line can't be compared with values of the other sign
   const marked = mean != null && rows.every(r => (r.value ?? 0) * mean >= 0);
+  const empty = !rows.some(r => stack ? r.total : r.value != null);
   // only unordered lists, sorted by game count, are cut short
-  const long = rows.length > LIMIT && ['Opening', 'Opening variation', 'Game ending'].includes($('dimension').value);
-  const visible = long && !showAll ? rows.slice(0, LIMIT) : rows;
+  const long = !empty && rows.length > LIMIT && ['Opening', 'Opening variation', 'Game ending'].includes($('dimension').value);
+  const visible = empty ? [] : long && !showAll ? rows.slice(0, LIMIT) : rows;
   renderTiles(shown);
   $('headline').textContent = shown.length ? headline(rows, metric) : 'No games match these filters. Reset them to see your games.';
   $('more').hidden = !long;
@@ -222,7 +228,10 @@ function render() {
     };
     return row;
   }));
-  if (!rows.length) $('chart').append(node('p', 'muted', 'No data for these filters. Some metrics need analysed games.'));
+  if (shown.length && empty) {
+    const hint = shown.some(g => g.evals) ? '' : window.__TAURI__ ? ' Press Analyse with Stockfish to add more data.' : ' Some metrics need analysed games.';
+    $('chart').append(node('p', 'muted', `No data to show for this choice.${hint}`));
+  }
 }
 
 const gameUrl = g => g.site === 'Lichess' ? `https://lichess.org/${g.id.slice(3)}${g.color === 'black' ? '/black' : ''}` : g.url;
@@ -445,19 +454,20 @@ $('analyse').onclick = async () => {
   setBusy(false);
 };
 
-let armed = 0, doomed = '';
+let armed = false, doomed = '';
 const disarm = () => {
-  clearTimeout(armed);
-  armed = 0;
+  armed = false;
   $('clear').textContent = 'Clear games';
 };
+// no timeout, so there is time to read the prompt
+document.onclick = e => { if (armed && e.target !== $('clear')) disarm(); };
+document.onkeydown = e => { if (armed && e.key === 'Escape') disarm(); };
 
 $('clear').onclick = async () => {
   // two clicks, as confirm() is unreliable in webviews
   if (!armed || doomed !== $('account').value) {
-    clearTimeout(armed);
     doomed = $('account').value;
-    armed = setTimeout(disarm, 4000);
+    armed = true;
     $('clear').textContent = `Confirm: delete ${doomed ? accountName(doomed) : 'all games'}`;
     return;
   }
@@ -529,7 +539,7 @@ $('more').onclick = () => { showAll = !showAll; render(); };
 $('filters').onchange = () => { showAll = false; render(); };
 $('metric').onchange = $('dimension').onchange = $('filters').onchange;
 // Stockfish is only available in the desktop app
-$('analyse').hidden = $('depth').hidden = !window.__TAURI__;
+$('analyse').hidden = $('depth').hidden = $('divider').hidden = !window.__TAURI__;
 for (const id of SAVED) {
   const value = localStorage.getItem(id);
   const prop = id === 'rated' ? 'checked' : 'value';

@@ -11,6 +11,7 @@ h1 { font-size: 22px; margin: 4px 0 16px; }
 summary { cursor: pointer; font-weight: 600; }
 form, .question, .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 form { margin-top: 12px; }
+form label { display: inline-flex; align-items: center; gap: 6px; }
 .spacer { flex-basis: 100%; border-top: 1px solid var(--border); margin: 4px 0; }
 #clear { margin-left: auto; }
 input, select, button { font: inherit; color: inherit; background: var(--field); border: 1px solid var(--control); border-radius: 6px; padding: 7px 10px; min-height: 36px; }
@@ -46,6 +47,7 @@ button:disabled { opacity: .5; cursor: default; }
   .row { grid-template-columns: 1fr auto; }
   .bar { grid-column: 1 / -1; grid-row: 2; }
   form label, form input { width: 100%; }
+  form label { flex-direction: column; align-items: stretch; gap: 2px; }
 }
 #tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .tile { border: 0; border-radius: 0; padding: 10px 14px; }
@@ -110,8 +112,8 @@ progress { width: 100%; height: 8px; accent-color: var(--accent); }
   #presets { flex-wrap: nowrap; overflow-x: auto; padding: 2px 2px 8px; }
   #presets button { flex: none; }
   .chips select { flex: 1 1 40%; }
-  .question label { display: flex; align-items: center; gap: 8px; width: 100%; }
-  .question select { flex: 1; min-width: 0; }
+  .question label { display: grid; grid-template-columns: 3em 1fr; align-items: center; width: 100%; }
+  .question select { min-width: 0; }
 }
 @media (max-width: 600px) {
   #tutor table, #tutor thead, #tutor tbody { display: block; }
