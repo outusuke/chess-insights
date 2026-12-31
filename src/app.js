@@ -69,7 +69,8 @@ function renderTutor(shown) {
 let visibleGames = [];
 
 const overall = (list, metric) => aggregate(list, () => 'All', metric)[0];
-const format = (v, metric) => v.toFixed(metric === 'Time variance' ? 2 : 1);
+const WHOLE = ['Opponent rating', 'Performance', 'Number of moves'];
+const format = (v, metric) => v.toFixed(WHOLE.includes(metric) ? 0 : metric === 'Time variance' ? 2 : 1);
 
 // the takeaway in words, ignoring small samples
 function headline(rows, metric) {
@@ -239,7 +240,9 @@ function gameList(list) {
 
 async function refresh() {
   // earlier versions saved aborted games as draws
-  games = (await store.loadAll()).flat().filter(g => g.end !== 'aborted');
+  games = (await store.loadAll()).flat().filter(g => g.end !== 'aborted')
+    // saved Chess.com games may still use its name for correspondence
+    .map(g => g.speed === 'daily' ? { ...g, speed: 'correspondence' } : g);
   fill($('speed'), [...new Set(games.map(g => g.speed))], 'All speeds');
   $('report').hidden = !games.length;
   $('empty').hidden = !!games.length;
@@ -253,14 +256,14 @@ async function importFrom(source, user) {
   // games saved by an older version trigger one full re-import
   const stale = [...known.values()].some(g => g.variant == null || g.site === 'Chess.com' && g.url == null || g.oppClocks === undefined);
   const since = stale ? 0 : saved.resume ?? [...known.values()].reduce((m, g) => Math.max(m, g.date), 0);
-  let count = 0, last = since, ongoing;
+  let count = 0, skipped = 0, last = since, ongoing;
   // IndexedDB keeps extra properties on arrays
   const keep = resume => store.save(key, Object.assign([...known.values()], { resume }));
   try {
     await sources[source](user, since, g => {
       last = g.date;
       g.evals ??= known.get(g.id)?.evals ?? null;
-      try { known.set(g.id, derive(g)); } catch { return; }
+      try { known.set(g.id, derive(g)); } catch { skipped++; return; }
       if (++count % 100 === 0) $('status').textContent = `${source}: ${count} games`;
     }, date => { ongoing ??= date; });
   } catch (e) {
@@ -276,6 +279,7 @@ async function importFrom(source, user) {
   }
   // Lichess filters by start time, so go back to the oldest unfinished game
   await keep(ongoing);
+  return skipped;
 }
 
 // all three write to the store, so they can't overlap
@@ -295,7 +299,10 @@ $('import').onsubmit = async e => {
     const user = $(source).value.trim();
     if (!user) continue;
     $('status').textContent = `${source}: importing…`;
-    try { await importFrom(source, user); } catch (err) { errors.push(`${source}: ${err.message}`); }
+    try {
+      const skipped = await importFrom(source, user);
+      if (skipped) errors.push(`${source}: skipped ${skipped} unreadable ${skipped === 1 ? 'game' : 'games'}`);
+    } catch (err) { errors.push(`${source}: ${err.message}`); }
   }
   try { await refresh(); } catch (err) { errors.push(err.message); }
   $('status').textContent = errors.join('; ') || 'Import finished';

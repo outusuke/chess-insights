@@ -92,7 +92,7 @@ export function fromChesscom(g, user) {
   const start = day && time ? Date.parse(`${day.replaceAll('.', '-')}T${time}Z`) : g.end_time * 1000;
   const slug = (g.eco || '').split('/openings/')[1] || '';
   return {
-    id: 'cc:' + (g.uuid || g.url), site: 'Chess.com', date: start, speed: g.time_class, rated: g.rated,
+    id: 'cc:' + (g.uuid || g.url), site: 'Chess.com', date: start, speed: g.time_class === 'daily' ? 'correspondence' : g.time_class, rated: g.rated,
     color: side ? 'black' : 'white', result,
     end: result === 'win' ? opp.result : me.result,
     opening: family(slug.replace(/-/g, ' ')),

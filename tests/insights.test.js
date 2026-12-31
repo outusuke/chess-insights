@@ -183,6 +183,20 @@ test('aborted Lichess games are skipped', () => {
   assert.equal(fromLichess({ status: 'aborted', players: { white: { user: { name: 'me' } }, black: {} } }, 'me'), null);
 });
 
+test('Chess.com daily games count as correspondence', () => {
+  const g = fromChesscom({
+    rules: 'chess', time_class: 'daily', time_control: '1/86400',
+    white: { username: 'me', result: 'win' }, black: { username: 'x', result: 'resigned' },
+  }, 'me');
+  assert.equal(g.speed, 'correspondence');
+});
+
+test('rare endings get readable names', () => {
+  const games = ['noStart', 'cheat', 'unknownFinish', 'insufficientMaterialClaim', 'bughousepartnerlose'].map(end => ({ end }));
+  assert.deepEqual(aggregate(games, 'Game ending', 'Result').map(r => r.key),
+    ['No first move', 'Cheat detected', 'Unknown', 'Insufficient material', 'Partner lost']);
+});
+
 test('lists one opening under one name', () => {
   for (const [a, b] of [
     ['Alekhines Defense', 'Alekhine Defense'], ['Birds Opening', 'Bird Opening'], ['Owens Defense', 'Owen Defense'],

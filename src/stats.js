@@ -11,6 +11,8 @@ const ENDINGS = {
   repetition: 'Repetition', insufficient: 'Insufficient material', '50move': '50-move rule',
   timevsinsufficient: 'Time vs insufficient material', abandoned: 'Abandoned',
   variantEnd: 'Variant win', kingofthehill: 'Variant win', threecheck: 'Variant win',
+  noStart: 'No first move', cheat: 'Cheat detected', unknownFinish: 'Unknown',
+  insufficientMaterialClaim: 'Insufficient material', bughousepartnerlose: 'Partner lost',
 };
 
 function ending(g) {
