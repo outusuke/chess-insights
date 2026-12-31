@@ -6,7 +6,7 @@ import { report } from './tutor.js';
 import { results } from './export.js';
 
 const $ = id => document.getElementById(id);
-const COLORS = { win: '#629924', draw: '#8a8f99', loss: '#cc3333' };
+const COLORS = { win: '#4d7c1a', draw: '#667080', loss: '#cc3333' };
 const SAVED = ['lichess', 'chesscom', 'metric', 'dimension', 'depth', 'account', 'site', 'speed', 'color', 'period', 'rated'];
 const PRESETS = [
   ['Openings', 'Result', 'Opening'],
@@ -118,6 +118,9 @@ function node(tag, className, text) {
   return el;
 }
 
+const FILTERS = ['account', 'site', 'speed', 'color', 'period', 'rated'];
+const isSet = id => id === 'rated' ? $(id).checked : !!$(id).value;
+
 function render() {
   const since = $('period').value ? Date.now() - $('period').value * 864e5 : 0;
   const shown = games.filter(g => g.date >= since
@@ -127,6 +130,8 @@ function render() {
     && (!$('color').value || g.color === $('color').value)
     && (!$('rated').checked || g.rated));
   visibleGames = shown;
+  for (const id of FILTERS) $(id).classList.toggle('active', isSet(id));
+  $('reset').hidden = !FILTERS.some(isSet);
   $('summary').textContent = games.length ? `${shown.length} of ${games.length} games` : '';
   const tutor = tab === 'tutor';
   $('tutor').hidden = !tutor;
@@ -145,7 +150,7 @@ function render() {
   const long = rows.length > LIMIT && ['Opening', 'Opening variation', 'Game ending'].includes($('dimension').value);
   const visible = long && !showAll ? rows.slice(0, LIMIT) : rows;
   renderTiles(shown);
-  $('headline').textContent = headline(rows, metric);
+  $('headline').textContent = shown.length ? headline(rows, metric) : 'No games match these filters. Reset them to see your games.';
   $('more').hidden = !long;
   $('more').textContent = showAll ? 'Show fewer' : `Show all ${rows.length}`;
   $('note').textContent = [
@@ -378,6 +383,9 @@ $('analyse').onclick = async () => {
     let next = 0, done = 0, saving = Promise.resolve();
     const started = Date.now();
     const progress = () => {
+      $('progress').hidden = !todo.length;
+      $('progress').max = todo.length;
+      $('progress').value = done;
       const left = done ? Math.ceil((Date.now() - started) / done * (todo.length - done) / 60000) : 0;
       $('status').textContent = `Analysed ${done} of ${todo.length}${left ? `, about ${left} min left` : ''}`;
     };
@@ -409,6 +417,7 @@ $('analyse').onclick = async () => {
   }
   await refresh().catch(e => { $('status').textContent = String(e); });
   $('stop').hidden = true;
+  $('progress').hidden = true;
   setBusy(false);
 };
 
@@ -484,6 +493,14 @@ for (const button of $('tabs').children) {
     render();
   };
 }
+$('reset').onclick = () => {
+  for (const id of FILTERS) {
+    if (id === 'rated') $(id).checked = false;
+    else $(id).value = '';
+    localStorage.setItem(id, id === 'rated' ? 'false' : '');
+  }
+  render();
+};
 $('more').onclick = () => { showAll = !showAll; render(); };
 $('filters').onchange = () => { showAll = false; render(); };
 $('metric').onchange = $('dimension').onchange = $('filters').onchange;

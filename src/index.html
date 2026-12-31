@@ -25,6 +25,7 @@
     </form>
   </details>
   <p id="status" class="muted" role="status"></p>
+  <progress id="progress" aria-label="Analysis progress" hidden></progress>
   <main id="report" hidden>
     <nav id="tabs">
       <button type="button" data-tab="insights" aria-pressed="true">Insights</button>
@@ -38,7 +39,7 @@
         <select id="color" aria-label="Color"><option value="">Both colors</option><option value="white">White</option><option value="black">Black</option></select>
         <select id="period" aria-label="Period"><option value="">All time</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last year</option></select>
         <label><input id="rated" type="checkbox"> Rated only</label>
-        <button id="export" type="button">Export JSON</button>
+        <button id="reset" type="button" hidden>Reset filters</button>
       </div>
     </div>
     <div id="tiles"></div>
@@ -55,8 +56,12 @@
       <button id="more" type="button"></button>
     </section>
     <div id="tutor" hidden></div>
+    <button id="export" type="button">Export JSON</button>
   </main>
-  <p id="empty" class="card muted" hidden>No games yet. Enter a Lichess or Chess.com username and press Import.</p>
+  <div id="empty" class="card muted" hidden>
+    <h2>See where your games are won and lost</h2>
+    <p>Enter a Lichess or Chess.com username above and press Import.</p>
+  </div>
   <script type="module" src="app.js"></script>
 </body>
 </html>
