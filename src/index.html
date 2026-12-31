@@ -27,10 +27,10 @@
   <p id="status" class="muted" role="status"></p>
   <progress id="progress" aria-label="Analysis progress" hidden></progress>
   <main id="report" hidden>
-    <nav id="tabs">
-      <button type="button" data-tab="insights" aria-pressed="true">Insights</button>
-      <button type="button" data-tab="tutor" aria-pressed="false">Tutor</button>
-    </nav>
+    <div id="tabs" role="tablist" aria-label="View">
+      <button type="button" role="tab" id="tab-insights" data-tab="insights" aria-controls="overview" aria-selected="true">Insights</button>
+      <button type="button" role="tab" id="tab-tutor" data-tab="tutor" aria-controls="tutor" aria-selected="false" tabindex="-1">Tutor</button>
+    </div>
     <div id="filters">
       <div class="chips">
         <select id="account" aria-label="Account" hidden></select>
@@ -42,25 +42,27 @@
         <button id="reset" type="button" hidden>Reset filters</button>
       </div>
     </div>
-    <div id="tiles"></div>
-    <section id="insights" class="card">
-      <nav id="presets" aria-label="Common questions"></nav>
-      <div class="question">
-        <label>Show <select id="metric"></select></label>
-        <label>by <select id="dimension"></select></label>
-      </div>
-      <p id="headline" role="status"></p>
-      <div id="legend"></div>
-      <div id="chart"></div>
-      <p id="note" class="muted"></p>
-      <button id="more" type="button"></button>
-    </section>
-    <div id="tutor" hidden></div>
+    <div id="overview" role="tabpanel" aria-labelledby="tab-insights">
+      <div id="tiles"></div>
+      <section id="insights" class="card">
+        <nav id="presets" aria-label="Common questions"></nav>
+        <div class="question">
+          <label>Show <select id="metric"></select></label>
+          <label>by <select id="dimension"></select></label>
+        </div>
+        <p id="headline" role="status"></p>
+        <div id="legend"></div>
+        <div id="chart"></div>
+        <p id="note" class="muted"></p>
+        <button id="more" type="button"></button>
+      </section>
+    </div>
+    <div id="tutor" role="tabpanel" aria-labelledby="tab-tutor" hidden></div>
     <button id="export" type="button">Export JSON</button>
   </main>
   <div id="empty" class="card muted" hidden>
     <h2>See where your games are won and lost</h2>
-    <p>Enter a Lichess or Chess.com username above and press Import.</p>
+    <p>Enter a Lichess or Chess.com username above and press Import. Your games are saved on this device.</p>
   </div>
   <script type="module" src="app.js"></script>
 </body>

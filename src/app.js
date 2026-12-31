@@ -20,6 +20,7 @@ const LIMIT = 12;
 let showAll = false;
 let tab = 'insights';
 const NAMES = { lichess: 'Lichess', chesscom: 'Chess.com' };
+const capital = text => String(text).replace(/^./, c => c.toUpperCase());
 
 const setStatus = (text, failed = false) => {
   $('status').textContent = text;
@@ -79,6 +80,12 @@ function renderTutor(shown) {
 
 let visibleGames = [];
 
+function keyLabel(key) {
+  if ($('dimension').value !== 'Month') return capital(key);
+  const [year, month] = key.split('-');
+  return new Date(year, month - 1).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+}
+
 const overall = (list, metric) => aggregate(list, () => 'All', metric)[0];
 const WHOLE = ['Opponent rating', 'Performance', 'Number of moves'];
 const format = (v, metric) => v.toFixed(WHOLE.includes(metric) ? 0 : metric === 'Time variance' ? 2 : 1);
@@ -91,7 +98,7 @@ function headline(rows, metric) {
   const score = r => winRate ? (r.total ? 100 * (r.parts.win || 0) / r.total : null) : r.value;
   const ranked = solid.filter(r => score(r) != null).sort((a, b) => score(b) - score(a));
   if (ranked.length < 2 || score(ranked[0]) === score(ranked.at(-1))) return '';
-  const say = r => `${r.key} (${winRate ? `${Math.round(score(r))}%` : format(r.value, metric)})`;
+  const say = r => `${keyLabel(r.key)} (${winRate ? `${Math.round(score(r))}%` : format(r.value, metric)})`;
   return `${winRate ? 'Best win rate' : 'Highest'}: ${say(ranked[0])}. ${winRate ? 'Worst' : 'Lowest'}: ${say(ranked.at(-1))}.`;
 }
 
@@ -102,12 +109,15 @@ function renderTiles(shown) {
     const v = overall(shown, metric)?.value;
     return v == null ? '–' : format(v, metric);
   };
-  const source = shown.some(g => g.evals) ? 'analysed games' : 'needs analysed games';
+  const source = field => {
+    const count = shown.filter(g => g[field] != null).length;
+    return count ? `from ${count} ${count === 1 ? 'game' : 'games'}` : 'needs analysed games';
+  };
   $('tiles').replaceChildren(...[
     ['Games', shown.length],
     ['Win rate', rate('win'), results ? `${rate('draw')} draw, ${rate('loss')} loss` : ''],
-    ['Accuracy', average('Accuracy'), source],
-    ['Blunders per game', average('Blunders per game'), source],
+    ['Accuracy', average('Accuracy'), source('accuracy')],
+    ['Blunders per game', average('Blunders per game'), source('blunders')],
   ].map(([name, value, hint]) => {
     const tile = node('div', 'card tile');
     tile.append(node('span', 'muted', name), node('strong', '', value), node('small', 'muted', hint));
@@ -144,10 +154,11 @@ function render() {
   visibleGames = shown;
   for (const id of FILTERS) $(id).classList.toggle('active', isSet(id));
   $('reset').hidden = !FILTERS.some(isSet);
-  $('summary').textContent = games.length ? `${shown.length} of ${games.length} games` : '';
+  const total = shown.length === games.length ? games.length : `${shown.length} of ${games.length}`;
+  $('summary').textContent = games.length ? `${total} ${games.length === 1 ? 'game' : 'games'}` : '';
   const tutor = tab === 'tutor';
   $('tutor').hidden = !tutor;
-  for (const el of [$('tiles'), $('insights')]) el.hidden = tutor;
+  $('overview').hidden = tutor;
   if (tutor) return renderTutor(shown);
   const metric = $('metric').value;
   const rows = aggregate(shown, $('dimension').value, metric);
@@ -208,10 +219,10 @@ function render() {
     }
     figure.append(node('small', '', `${r.games} ${r.games === 1 ? 'game' : 'games'}`));
     const row = node('div', r.games < 5 ? 'row few' : 'row');
-    row.append(node('span', 'label', r.key), bar, figure);
+    row.append(node('span', 'label', keyLabel(r.key)), bar, figure);
     row.tabIndex = 0;
     // bar segments are told apart by colour alone, so name them for screen readers
-    if (stack && r.total) row.setAttribute('aria-label', `${r.key}: ${keys.filter(k => r.parts[k]).map(k => `${k} ${Math.round(100 * r.parts[k] / r.total)}%`).join(', ')}, ${r.games} ${r.games === 1 ? 'game' : 'games'}`);
+    if (stack && r.total) row.setAttribute('aria-label', `${keyLabel(r.key)}: ${keys.filter(k => r.parts[k]).map(k => `${k} ${Math.round(100 * r.parts[k] / r.total)}%`).join(', ')}, ${r.games} ${r.games === 1 ? 'game' : 'games'}`);
     row.setAttribute('role', 'button');
     row.setAttribute('aria-expanded', 'false');
     const toggle = () => {
@@ -255,7 +266,7 @@ function gameList(list) {
     item.append(
       node('span', `tag ${g.result}`, g.result),
       node('span', '', g.opening),
-      node('span', 'muted', [g.speed, g.color, g.oppRating && `vs ${g.oppRating}`, new Date(g.date).toLocaleDateString()].filter(Boolean).join(' · ')),
+      node('span', 'muted meta', [g.speed, g.color, g.oppRating && `vs ${g.oppRating}`, new Date(g.date).toLocaleDateString()].filter(Boolean).join(' · ')),
     );
     box.append(item);
   }
@@ -280,7 +291,7 @@ async function refresh() {
   $('clear').hidden = !games.length;
   fill($('account'), played, 'All accounts', accountName);
   $('account').hidden = played.length < 2;
-  fill($('speed'), [...new Set(games.map(g => g.speed))], 'All speeds');
+  fill($('speed'), [...new Set(games.map(g => g.speed))], 'All speeds', capital);
   $('report').hidden = !games.length;
   $('empty').hidden = !!games.length;
   // the empty state points at the import form, so it has to be visible
@@ -455,20 +466,27 @@ $('analyse').onclick = async () => {
 };
 
 let armed = false, doomed = '';
+const WARNING = 'This cannot be undone. Click elsewhere or press Escape to cancel.';
 const disarm = () => {
   armed = false;
   $('clear').textContent = 'Clear games';
+  if ($('status').textContent === WARNING) setStatus('');
 };
 // no timeout, so there is time to read the prompt
 document.onclick = e => { if (armed && e.target !== $('clear')) disarm(); };
 document.onkeydown = e => { if (armed && e.key === 'Escape') disarm(); };
 
-$('clear').onclick = async () => {
+$('clear').onclick = async e => {
+  // a double-click must not confirm its own prompt
+  if (e?.detail > 1) return;
   // two clicks, as confirm() is unreliable in webviews
   if (!armed || doomed !== $('account').value) {
     doomed = $('account').value;
     armed = true;
-    $('clear').textContent = `Confirm: delete ${doomed ? accountName(doomed) : 'all games'}`;
+    const count = games.filter(g => !doomed || g.account === doomed).length;
+    const what = `${count} ${count === 1 ? 'game' : 'games'}`;
+    $('clear').textContent = `Confirm: delete ${doomed ? `${what} of ${accountName(doomed)}` : `all ${what}`}`;
+    setStatus(WARNING);
     return;
   }
   disarm();
@@ -523,10 +541,22 @@ $('presets').append(...PRESETS.map(([name, metric, dimension], i) => {
 for (const button of $('tabs').children) {
   button.onclick = () => {
     tab = button.dataset.tab;
-    for (const other of $('tabs').children) other.setAttribute('aria-pressed', other === button);
+    for (const other of $('tabs').children) {
+      other.setAttribute('aria-selected', other === button);
+      other.tabIndex = other === button ? 0 : -1;
+    }
     render();
   };
 }
+// arrows only move focus, since building the tutor can be slow
+$('tabs').onkeydown = e => {
+  const all = [...$('tabs').children];
+  const at = all.indexOf(e.target);
+  const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: all.length - 1 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  all.at(to % all.length).focus();
+};
 $('reset').onclick = () => {
   for (const id of FILTERS) {
     if (id === 'rated') $(id).checked = false;
