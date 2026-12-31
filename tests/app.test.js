@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 test('buttons come back when saved games cannot be read', async () => {
-  const element = () => ({ value: '', children: [], dataset: {}, append() {}, replaceChildren() {}, addEventListener() {} });
+  const element = () => ({ value: '', children: [], dataset: {}, append() {}, replaceChildren() {}, addEventListener() {}, removeAttribute() {} });
   const elements = {};
   const $ = id => elements[id] ??= element();
   Object.assign(globalThis, {

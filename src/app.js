@@ -19,6 +19,12 @@ const PRESETS = [
 const LIMIT = 12;
 let showAll = false;
 let tab = 'insights';
+const NAMES = { lichess: 'Lichess', chesscom: 'Chess.com' };
+
+const setStatus = (text, failed = false) => {
+  $('status').textContent = text;
+  $('status').className = failed ? 'error' : 'muted';
+};
 
 function tutorTable(rows) {
   const percent = v => v == null ? '–' : `${v.toFixed(1)}%`;
@@ -91,11 +97,12 @@ function renderTiles(shown) {
     const v = overall(shown, metric)?.value;
     return v == null ? '–' : format(v, metric);
   };
+  const source = shown.some(g => g.evals) ? 'analysed games' : 'needs analysed games';
   $('tiles').replaceChildren(...[
     ['Games', shown.length],
     ['Win rate', rate('win'), results ? `${rate('draw')} draw, ${rate('loss')} loss` : ''],
-    ['Accuracy', average('Accuracy'), 'analysed games'],
-    ['Blunders per game', average('Blunders per game'), 'analysed games'],
+    ['Accuracy', average('Accuracy'), source],
+    ['Blunders per game', average('Blunders per game'), source],
   ].map(([name, value, hint]) => {
     const tile = node('div', 'card tile');
     tile.append(node('span', 'muted', name), node('strong', '', value), node('small', 'muted', hint));
@@ -197,6 +204,8 @@ function render() {
     const row = node('div', r.games < 5 ? 'row few' : 'row');
     row.append(node('span', 'label', r.key), bar, figure);
     row.tabIndex = 0;
+    // bar segments are told apart by colour alone, so name them for screen readers
+    if (stack && r.total) row.setAttribute('aria-label', `${r.key}: ${keys.filter(k => r.parts[k]).map(k => `${k} ${Math.round(100 * r.parts[k] / r.total)}%`).join(', ')}, ${r.games} ${r.games === 1 ? 'game' : 'games'}`);
     row.setAttribute('role', 'button');
     row.setAttribute('aria-expanded', 'false');
     const toggle = () => {
@@ -231,7 +240,7 @@ function gameList(list) {
       item.onclick = e => {
         if (!window.__TAURI__) return;
         e.preventDefault();
-        window.__TAURI__.core.invoke('plugin:opener|open_url', { url }).catch(err => { $('status').textContent = String(err); });
+        window.__TAURI__.core.invoke('plugin:opener|open_url', { url }).catch(err => { setStatus(String(err), true); });
       };
     }
     item.append(
@@ -265,6 +274,8 @@ async function refresh() {
   fill($('speed'), [...new Set(games.map(g => g.speed))], 'All speeds');
   $('report').hidden = !games.length;
   $('empty').hidden = !!games.length;
+  // the empty state points at the import form, so it has to be visible
+  if (!games.length) $('games').open = true;
   render();
 }
 
@@ -284,7 +295,7 @@ async function importFrom(source, user) {
       last = g.date;
       g.evals ??= known.get(g.id)?.evals ?? null;
       try { known.set(g.id, derive(g)); } catch { skipped++; return; }
-      if (++count % 100 === 0) $('status').textContent = `${source}: ${count} games`;
+      if (++count % 100 === 0) setStatus(`${NAMES[source]}: ${count} games so far`);
     }, date => { ongoing ??= date; });
   } catch (e) {
     // games arrive oldest first, so the next import resumes where this one stopped
@@ -315,22 +326,29 @@ const setBusy = busy => {
 $('import').onsubmit = async e => {
   e.preventDefault();
   if (!$('lichess').value.trim() && !$('chesscom').value.trim()) {
-    $('status').textContent = 'Enter a Lichess or Chess.com username';
+    setStatus('Enter a Lichess or Chess.com username, then press Import', true);
+    $('lichess').focus?.();
     return;
   }
   setBusy(true);
+  $('go').textContent = 'Importing…';
+  // no value makes the bar indeterminate, as the game total is unknown
+  $('progress').removeAttribute('value');
+  $('progress').hidden = false;
   const errors = [];
   for (const source of ['lichess', 'chesscom']) {
     const user = $(source).value.trim();
     if (!user) continue;
-    $('status').textContent = `${source}: importing…`;
+    setStatus(`Importing from ${NAMES[source]}…`);
     try {
       const skipped = await importFrom(source, user);
-      if (skipped) errors.push(`${source}: skipped ${skipped} unreadable ${skipped === 1 ? 'game' : 'games'}`);
-    } catch (err) { errors.push(`${source}: ${err.message}`); }
+      if (skipped) errors.push(`${NAMES[source]}: skipped ${skipped} unreadable ${skipped === 1 ? 'game' : 'games'}`);
+    } catch (err) { errors.push(`${NAMES[source]}: ${err.message}`); }
   }
   try { await refresh(); } catch (err) { errors.push(err.message); }
-  $('status').textContent = errors.join('; ') || 'Import finished';
+  setStatus(errors.join('; ') || 'Import finished', errors.length > 0);
+  $('go').textContent = 'Import';
+  $('progress').hidden = true;
   setBusy(false);
 };
 
@@ -346,7 +364,7 @@ $('export').onclick = async () => {
   const data = JSON.stringify(results(visibleGames, $('metric').value, $('dimension').value, filters), null, 2);
   try {
     if (window.__TAURI__) {
-      $('status').textContent = `Saved to ${await window.__TAURI__.core.invoke('save_export', { data })}`;
+      setStatus(`Saved to ${await window.__TAURI__.core.invoke('save_export', { data })}`);
     } else {
       const link = document.createElement('a');
       link.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
@@ -355,14 +373,19 @@ $('export').onclick = async () => {
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     }
   } catch (err) {
-    $('status').textContent = `Export failed: ${err.message || err}`;
+    setStatus(`Export failed: ${err.message || err}`, true);
   }
 };
 
 let stop = false;
-$('stop').onclick = () => { stop = true; };
+$('stop').onclick = () => {
+  stop = true;
+  $('stop').disabled = true;
+  setStatus('Pausing after the current games…');
+};
 $('analyse').onclick = async () => {
   stop = false;
+  $('stop').disabled = false;
   $('stop').hidden = false;
   setBusy(true);
   try {
@@ -388,7 +411,7 @@ $('analyse').onclick = async () => {
       $('progress').max = todo.length;
       $('progress').value = done;
       const left = done ? Math.ceil((Date.now() - started) / done * (todo.length - done) / 60000) : 0;
-      $('status').textContent = `Analysed ${done} of ${todo.length}${left ? `, about ${left} min left` : ''}`;
+      if (!stop) setStatus(`Analysed ${done} of ${todo.length}${left ? `, about ${left} min left` : ''}`);
     };
     const worker = async () => {
       while (!stop && next < todo.length) {
@@ -412,11 +435,11 @@ $('analyse').onclick = async () => {
     await flush();
     if (failure) throw failure;
     const finished = todo.length ? 'Analysis finished' : 'Nothing new to analyse for these filters';
-    $('status').textContent = stop ? 'Analysis paused' : finished;
+    setStatus(stop ? 'Analysis paused. Press Analyse with Stockfish to continue.' : finished);
   } catch (e) {
-    $('status').textContent = String(e);
+    setStatus(String(e), true);
   }
-  await refresh().catch(e => { $('status').textContent = String(e); });
+  await refresh().catch(e => { setStatus(String(e), true); });
   $('stop').hidden = true;
   $('progress').hidden = true;
   setBusy(false);
@@ -435,7 +458,7 @@ $('clear').onclick = async () => {
     clearTimeout(armed);
     doomed = $('account').value;
     armed = setTimeout(disarm, 4000);
-    $('clear').textContent = `Click again to delete ${doomed ? accountName(doomed) : 'all games'}`;
+    $('clear').textContent = `Confirm: delete ${doomed ? accountName(doomed) : 'all games'}`;
     return;
   }
   disarm();
@@ -443,9 +466,9 @@ $('clear').onclick = async () => {
     await (doomed ? store.remove(doomed) : store.clear());
     await refresh();
     localStorage.setItem('account', $('account').value);
-    $('status').textContent = doomed ? `Deleted ${accountName(doomed)}` : 'Games cleared';
+    setStatus(doomed ? `Deleted ${accountName(doomed)}` : 'Games cleared');
   } catch (e) {
-    $('status').textContent = `Could not clear games: ${e?.message ?? e}`;
+    setStatus(`Could not clear games: ${e?.message ?? e}`, true);
   }
 };
 
@@ -513,4 +536,4 @@ for (const id of SAVED) {
   if (value) $(id)[prop] = prop === 'checked' ? value === 'true' : value;
   $(id).addEventListener('change', () => localStorage.setItem(id, $(id)[prop]));
 }
-refresh().then(() => { $('games').open = !games.length; }).catch(e => { $('status').textContent = e.message; });
+refresh().then(() => { $('games').open = !games.length; }).catch(e => { setStatus(e.message, true); });
