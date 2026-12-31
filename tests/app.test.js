@@ -29,3 +29,10 @@ test('buttons come back when saved games cannot be read', async () => {
   assert.equal($('go').disabled, false);
   assert.match($('status').textContent, /unreadable/);
 });
+
+test('a failed clear is reported', async () => {
+  const $ = id => document.getElementById(id);
+  await $('clear').onclick();
+  await $('clear').onclick();
+  assert.match($('status').textContent, /Could not clear games: unreadable/);
+});

@@ -7,7 +7,7 @@ import { results } from './export.js';
 
 const $ = id => document.getElementById(id);
 const COLORS = { win: '#629924', draw: '#8a8f99', loss: '#cc3333' };
-const SAVED = ['lichess', 'chesscom', 'metric', 'dimension', 'depth'];
+const SAVED = ['lichess', 'chesscom', 'metric', 'dimension', 'depth', 'site', 'speed', 'color', 'period', 'rated'];
 const PRESETS = [
   ['Openings', 'Result', 'Opening'],
   ['Accuracy by speed', 'Accuracy', 'Time control'],
@@ -105,7 +105,8 @@ function renderTiles(shown) {
 let games = [];
 
 const fill = (el, values, all) => {
-  const keep = el.value;
+  // speeds only exist once games load, so the saved choice is applied here
+  const keep = el.value || localStorage.getItem(el.id);
   el.replaceChildren(...(all ? [new Option(all, '')] : []), ...values.map(v => new Option(v)));
   if (values.includes(keep)) el.value = keep;
 };
@@ -405,8 +406,13 @@ $('clear').onclick = async () => {
     return;
   }
   disarm();
-  await store.clear();
-  await refresh();
+  try {
+    await store.clear();
+    await refresh();
+    $('status').textContent = 'Games cleared';
+  } catch (e) {
+    $('status').textContent = `Could not clear games: ${e?.message ?? e}`;
+  }
 };
 
 function fillGroups(el, names, groups) {
@@ -461,7 +467,8 @@ $('metric').onchange = $('dimension').onchange = $('filters').onchange;
 $('analyse').hidden = $('depth').hidden = !window.__TAURI__;
 for (const id of SAVED) {
   const value = localStorage.getItem(id);
-  if (value) $(id).value = value;
-  $(id).addEventListener('change', () => localStorage.setItem(id, $(id).value));
+  const prop = id === 'rated' ? 'checked' : 'value';
+  if (value) $(id)[prop] = prop === 'checked' ? value === 'true' : value;
+  $(id).addEventListener('change', () => localStorage.setItem(id, $(id)[prop]));
 }
 refresh().then(() => { $('games').open = !games.length; }).catch(e => { $('status').textContent = e.message; });
