@@ -7,7 +7,7 @@ import { results } from './export.js';
 
 const $ = id => document.getElementById(id);
 const COLORS = { win: '#629924', draw: '#8a8f99', loss: '#cc3333' };
-const SAVED = ['lichess', 'chesscom', 'metric', 'dimension', 'depth', 'site', 'speed', 'color', 'period', 'rated'];
+const SAVED = ['lichess', 'chesscom', 'metric', 'dimension', 'depth', 'account', 'site', 'speed', 'color', 'period', 'rated'];
 const PRESETS = [
   ['Openings', 'Result', 'Opening'],
   ['Accuracy by speed', 'Accuracy', 'Time control'],
@@ -104,10 +104,10 @@ function renderTiles(shown) {
 }
 let games = [];
 
-const fill = (el, values, all) => {
-  // speeds only exist once games load, so the saved choice is applied here
+const fill = (el, values, all, label = v => v) => {
+  // these options only exist once games load, so the saved choice is applied here
   const keep = el.value || localStorage.getItem(el.id);
-  el.replaceChildren(...(all ? [new Option(all, '')] : []), ...values.map(v => new Option(v)));
+  el.replaceChildren(...(all ? [new Option(all, '')] : []), ...values.map(v => new Option(label(v), v)));
   if (values.includes(keep)) el.value = keep;
 };
 
@@ -121,6 +121,7 @@ function node(tag, className, text) {
 function render() {
   const since = $('period').value ? Date.now() - $('period').value * 864e5 : 0;
   const shown = games.filter(g => g.date >= since
+    && (!$('account').value || g.account === $('account').value)
     && (!$('site').value || g.site === $('site').value)
     && (!$('speed').value || g.speed === $('speed').value)
     && (!$('color').value || g.color === $('color').value)
@@ -239,11 +240,20 @@ function gameList(list) {
   return box;
 }
 
+const accountName = key => {
+  const [source, user] = key.split(':');
+  return `${user} (${source === 'lichess' ? 'Lichess' : 'Chess.com'})`;
+};
+
 async function refresh() {
+  const [accounts, lists] = await Promise.all([store.keys(), store.loadAll()]);
   // earlier versions saved aborted games as draws
-  games = (await store.loadAll()).flat().filter(g => g.end !== 'aborted')
+  // both reads come back in key order
+  games = lists.flatMap((list, i) => list.map(g => ({ ...g, account: accounts[i] }))).filter(g => g.end !== 'aborted')
     // saved Chess.com games may still use its name for correspondence
     .map(g => g.speed === 'daily' ? { ...g, speed: 'correspondence' } : g);
+  fill($('account'), accounts, 'All accounts', accountName);
+  $('account').hidden = accounts.length < 2;
   fill($('speed'), [...new Set(games.map(g => g.speed))], 'All speeds');
   $('report').hidden = !games.length;
   $('empty').hidden = !!games.length;
@@ -312,6 +322,7 @@ $('import').onsubmit = async e => {
 
 $('export').onclick = async () => {
   const filters = {
+    account: $('account').value || 'all',
     site: $('site').value || 'all',
     speed: $('speed').value || 'all',
     color: $('color').value || 'all',
