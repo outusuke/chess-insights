@@ -23,4 +23,5 @@ export const loadAll = () => run('readonly', s => s.getAll());
 export const keys = () => run('readonly', s => s.getAllKeys());
 export const load = key => run('readonly', s => s.get(key));
 export const save = (key, value) => run('readwrite', s => s.put(value, key));
+export const remove = key => run('readwrite', s => s.delete(key));
 export const clear = () => run('readwrite', s => s.clear());

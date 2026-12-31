@@ -252,8 +252,10 @@ async function refresh() {
   games = lists.flatMap((list, i) => list.map(g => ({ ...g, account: accounts[i] }))).filter(g => g.end !== 'aborted')
     // saved Chess.com games may still use its name for correspondence
     .map(g => g.speed === 'daily' ? { ...g, speed: 'correspondence' } : g);
-  fill($('account'), accounts, 'All accounts', accountName);
-  $('account').hidden = accounts.length < 2;
+  // a username with no games can still have a saved entry
+  const played = accounts.filter((_, i) => lists[i].length);
+  fill($('account'), played, 'All accounts', accountName);
+  $('account').hidden = played.length < 2;
   fill($('speed'), [...new Set(games.map(g => g.speed))], 'All speeds');
   $('report').hidden = !games.length;
   $('empty').hidden = !!games.length;
@@ -262,7 +264,8 @@ async function refresh() {
 
 async function importFrom(source, user) {
   const key = `${source}:${user.toLowerCase()}`;
-  const saved = (await store.load(key)) || [];
+  const stored = await store.load(key);
+  const saved = stored || [];
   const known = new Map(saved.map(g => [g.id, g]));
   // games saved by an older version trigger one full re-import
   const stale = [...known.values()].some(g => g.variant == null || g.site === 'Chess.com' && g.url == null || g.oppClocks === undefined);
@@ -279,7 +282,7 @@ async function importFrom(source, user) {
     }, date => { ongoing ??= date; });
   } catch (e) {
     // games arrive oldest first, so the next import resumes where this one stopped
-    await keep(ongoing ?? last);
+    if (known.size) await keep(ongoing ?? last);
     throw e;
   }
   // anything not sent again must not force another full import
@@ -290,6 +293,11 @@ async function importFrom(source, user) {
   }
   // Lichess filters by start time, so go back to the oldest unfinished game
   await keep(ongoing);
+  // don't let the account filter hide a newly added account
+  if (!stored?.length && known.size) {
+    $('account').value = '';
+    localStorage.setItem('account', '');
+  }
   return skipped;
 }
 
@@ -402,7 +410,7 @@ $('analyse').onclick = async () => {
   setBusy(false);
 };
 
-let armed = 0;
+let armed = 0, doomed = '';
 const disarm = () => {
   clearTimeout(armed);
   armed = 0;
@@ -411,16 +419,19 @@ const disarm = () => {
 
 $('clear').onclick = async () => {
   // two clicks, as confirm() is unreliable in webviews
-  if (!armed) {
+  if (!armed || doomed !== $('account').value) {
+    clearTimeout(armed);
+    doomed = $('account').value;
     armed = setTimeout(disarm, 4000);
-    $('clear').textContent = 'Click again to delete';
+    $('clear').textContent = `Click again to delete ${doomed ? accountName(doomed) : 'all games'}`;
     return;
   }
   disarm();
   try {
-    await store.clear();
+    await (doomed ? store.remove(doomed) : store.clear());
     await refresh();
-    $('status').textContent = 'Games cleared';
+    localStorage.setItem('account', $('account').value);
+    $('status').textContent = doomed ? `Deleted ${accountName(doomed)}` : 'Games cleared';
   } catch (e) {
     $('status').textContent = `Could not clear games: ${e?.message ?? e}`;
   }
